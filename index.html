@@ -71,7 +71,7 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
 </defs></svg>
 <main>
-<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.1</div></header>
+<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.2</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance spot</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>Analysis TF 1H</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
@@ -90,7 +90,7 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <div class="tile" hidden><i class="red"><svg class="ico"><use href="#bars"/></svg></i><div><span>OI 24h</span><b id="oi">—</b><em>Binance perpetual</em></div></div>
 <div class="tile" hidden><i class="green"><svg class="ico"><use href="#pct"/></svg></i><div><span>Funding</span><b id="funding">—</b><em>Last reported rate</em></div></div>
 </div>
-<form id="runForm" method="post" action="/run-form"><input type="hidden" name="asset" id="formAsset" value="BTC"><button type="submit" class="run" id="run" aria-label="Run analysis — Запустить анализ"><span class="spinner" id="spinner" hidden></span><svg class="ico" id="play"><use href="#playIcon"/></svg><span id="runLabel">Run analysis</span></button></form>
+<form id="runForm" method="post" action="/run-form"><input type="hidden" name="asset" id="formAsset" value="BTC"><button type="submit" class="run" id="run" aria-label="Run analysis"><span class="spinner" id="spinner" hidden></span><svg class="ico" id="play"><use href="#playIcon"/></svg><span id="runLabel">Run analysis</span></button></form>
 <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
 <div class="notice" role="status" id="status">Connecting…</div>
 <div class="notice alert" id="warning"></div>
@@ -102,7 +102,6 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <details hidden id="levelsPanel"><summary>Knowledge base · author levels</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Market indicators &amp; sources</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
-<details id="logPanel"><summary>Журнал проверок</summary><div class="details-body" id="logBody"></div></details>
 </main>
 <script>
 window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
@@ -116,11 +115,12 @@ let asset='BTC', result=null, busy=false, timer=null;
 let epoch=0;
 const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
+class PilotError extends Error {}
 async function api(op,fields={}){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),18000);
  try{
   const r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({op,auth:tg?.initData,...fields})});
-  if(!r.ok)throw Error(({401:'Откройте заново через своего бота.',409:'В очереди уже есть запрос. Подождите минуту.',503:'Проверьте настройки Vercel и Redis.'})[r.status]||'Ошибка подключения');
+  if(!r.ok)throw new PilotError(({401:'Private access only. Reopen the app from your bot chat.',409:'An analysis is already queued. Try again in a minute.',503:'Service temporarily unavailable. Please try again.'})[r.status]||'Connection failed. Please try again.');
   return await r.json()
  }finally{clearTimeout(timer)}
 }
@@ -132,7 +132,7 @@ async function fetchResult(name){
   const data=await api('result',{id:job.id});
   if(data.payload)return data.payload
  }
- throw Error('Нет ответа. Проверьте, запущен ли компьютер и TELEGRAM_51.cmd.');
+ throw new PilotError('Analysis timed out. Please try again.');
 }
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
 const percent=(n,d=2)=>Number.isFinite(n)?fmt(n,d)+'%':'—';
@@ -304,7 +304,7 @@ function renderCurve(r){
  }
 }
 function clearScreen(){
- q('details:not(#logPanel)').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
+ q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);$('curvePanel').hidden=true;text('signalNote','');
  $('timePanel').hidden=true;$('speedPanel').hidden=true;$('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
  $('tf').disabled=true;$('tf').value='1h';
@@ -403,7 +403,7 @@ function render(r){
  text('conclusion',good?a.analog_count+' similar periods · '+a.target.horizon_bars+'h · historical only':'No validated directional score.');
  const issues=r.data_quality?.issues||[];
  const warn=[];
- if(r.journal_failed)warn.push('Analysis could not be saved.');
+ 
  if(issues.includes('inconsistent_counts')||issues.includes('quality_unavailable'))warn.push('Source counts unverified.');
  if(issues.includes('clock_order')||issues.includes('missing_timestamp'))warn.push('Check snapshot timestamps.');
  if(issues.includes('ticker_time')&&t(r.ticker_time)>t(r.completed_at))warn.push('Ticker time ahead of snapshot.');
@@ -442,37 +442,21 @@ function render(r){
  preparePan();
 }
 function setBusy(v){busy=v;$('run').disabled=v;$('spinner').hidden=!v;$('play').toggleAttribute('hidden',v);$('progress').hidden=!v;text('runLabel',v?'Analyzing market…':'Run analysis');q('.asset').forEach(b=>b.disabled=v)}
-$('logPanel').ontoggle=async()=>{
- if(!$('logPanel').open)return;
- const box=$('logBody');box.replaceChildren();
- try{
-  note(box,"Загружаю…");const d=await fetchResult('journal'),s=d.states;box.replaceChildren();
-  row(box,'Ожидают проверки',String(s.pending||0));row(box,'Проверено',String(s.done||0));
-  if(d.retries)row(box,'Повтор загрузки',String(d.retries));
-  if(s.unscored)row(box,'Без оценки',String(s.unscored));
-  if(s.failed||s.interrupted)row(box,'Прервано или ошибка',String((s.failed||0)+(s.interrupted||0)));
-  for(const [a,x] of Object.entries(d.groups)){
-    const g=x.all;row(box,a+' · направление через 6 ч',g.correct+' / '+g.direction_trials);
-    row(box,a+' · первая цель',g.first_correct+' / '+g.first_trials);
-  }
-  note(box,'Проверка по фьючерсу с первой полной минуты после расчёта. Окна могут пересекаться.');
- }catch(e){note(box,'Не удалось открыть журнал.')}
-};
 async function runAnalysis(event){
  event.preventDefault();if(busy)return;
- setBusy(true);text('status','Запрос отправлен · жду расчёт на компьютере…');
+ setBusy(true);text('status','Analyzing market data…');
  $('progressBar').style.width='100%';
  try{
    const answer=await fetchResult(asset);
-   if(answer.status!=='done'||answer.result?.asset!==asset)throw Error('Расчёт не завершён.');
-   $('logPanel').open=false;render(answer.result);text('status','')
- }catch(e){text('status',(result?'Показан прошлый снимок. ':'')+e.message)}
+   if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
+   render(answer.result);text('status','')
+ }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}
  finally{setBusy(false)}
 }
 q('.asset').forEach(b=>b.onclick=()=>{if(busy)return;++epoch;asset=b.dataset.asset;$('formAsset').value=asset;q('.asset').forEach(el=>{el.classList.toggle('active',el===b);el.setAttribute('aria-pressed',String(el===b))});clearScreen();text('status','Ready. Run analysis for '+asset+'.')});
 clearScreen();
 $('runForm').addEventListener('submit',runAnalysis);
-if(!tg?.initData){$('run').disabled=true;text('status','Откройте приложение из личного чата с ботом.')}
-else text('status','Выберите актив и запустите анализ.');
+if(!tg?.initData){$('run').disabled=true;text('status','Open this app from your private chat with the bot.')}
+else text('status','Choose an asset and run analysis.');
 })();
 </script></body></html>

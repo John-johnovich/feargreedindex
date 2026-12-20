@@ -16,7 +16,7 @@ def redis(*command):
         return json.load(resp)['result']
 
 
-def authorized(raw,owner,key):
+def authenticated_id(raw,key):
     try:
         if not isinstance(raw,str) or not raw or len(raw)>8192:return False
         fields=parse_qsl(raw,strict_parsing=True,keep_blank_values=True,max_num_fields=40)
@@ -26,7 +26,7 @@ def authorized(raw,owner,key):
         body='\n'.join(k+'='+data[k] for k in sorted(data))
         return (hmac.compare_digest(hmac.digest(bytes.fromhex(key),body.encode(),'sha256'),sig)
             and -30<=time.time()-int(data['auth_date'])<3600
-            and str(json.loads(data['user'])['id'])==owner)
+            and str(json.loads(data['user'])['id']))
     except (TypeError,ValueError,KeyError,RecursionError):
         return False
 
@@ -38,33 +38,48 @@ def dispatch(data):
     owner,key=config.split(':')
     prefix='fg51:'+hashlib.sha256(config.encode()).hexdigest()[:18]+':'
     op=data.get('op')
-    worker=op in ('check','take','finish')
+    worker=op in ('check','take','finish','guest','allow','revoke')
     if worker:
         expected=hmac.digest(bytes.fromhex(key),b'fg51-worker','sha256').hex()
         if not secrets.compare_digest(expected.encode(),str(data.get('worker','')).encode()):
             return 401,{}
-    elif not authorized(data.get('auth'),owner,key):
-        return 401,{}
+    else:
+        account=authenticated_id(data.get('auth'),key)
+        if not account or not re.fullmatch('[1-9][0-9]{0,15}',account):return 401,{}
+        if account!=owner and redis('GET',prefix+'guest')!=account:return 401,{}
+    if op in ('allow','revoke','guest'):
+        if op=='allow':
+            guest=str(data.get('account',''))
+            if guest==owner or not re.fullmatch('[1-9][0-9]{0,15}',guest):return 400,{}
+            redis('SET',prefix+'guest',guest)
+        elif op=='revoke':
+            redis('DEL',prefix+'guest')
+        return 200,{'guest':redis('GET',prefix+'guest')}
     if op=='check':
         redis('GET',prefix+'pending')
-        return 200,{'version':'5.1'}
+        return 200,{'version':'5.1','access':True}
     if op=='take':
         raw=redis('GETDEL',prefix+'pending')
-        return 200,{'job':json.loads(raw) if isinstance(raw,str) else raw}
+        job=json.loads(raw) if isinstance(raw,str) else raw
+        if job and job.get('account')!=owner and (not job.get('account') or redis('GET',prefix+'guest')!=job['account']):
+            job=None
+        return 200,{'job':job}
     if op=='run':
         asset=data.get('asset')
-        if asset not in ('BTC','ETH','journal'):return 400,{}
+        if asset not in ('BTC','ETH'):return 400,{}
         job={'id':secrets.token_hex(16),'asset':asset}
-        if not redis('SET',prefix+'pending',json.dumps(job),'EX',60,'NX'):
+        if not redis('SET',prefix+'pending',json.dumps(dict(job,account=account)),'EX',60,'NX'):
             return 409,{}
         return 200,job
     uid=data.get('id')
     if not isinstance(uid,str) or not re.fullmatch('[0-9a-f]{32}',uid):return 400,{}
     if op=='finish':
-        redis('SET',prefix+uid,json.dumps(data['payload'],ensure_ascii=False,allow_nan=False),'EX',300)
+        account=str(data.get('account',''))
+        if not re.fullmatch('[1-9][0-9]{0,15}',account):return 400,{}
+        redis('SET',prefix+account+':'+uid,json.dumps(data['payload'],ensure_ascii=False,allow_nan=False),'EX',300)
         return 200,{'ok':True}
     if op=='result':
-        value=redis('GET',prefix+uid)
+        value=redis('GET',prefix+account+':'+uid)
         return 200,{'payload':json.loads(value) if isinstance(value,str) else value}
     return 400,{}
 
