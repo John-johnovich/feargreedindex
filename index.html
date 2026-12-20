@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fear &amp; Greed — Personal Market Intelligence</title>
+<style>
+:root{color-scheme:dark;--bg:#090c12;--panel:#121822;--line:#293341;--ink:#f2f4f8;--muted:#a8b1bd;--gold:#f3c66a;--green:#66dba8;--red:#f4868f;--blue:#88c0f2;--violet:#b9a2f8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#171b25 0, var(--bg) 55%);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}main{max-width:830px;margin:auto;padding:22px 14px 48px}
+header{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}.brand{font-size:clamp(20px,4vw,30px);font-weight:800;letter-spacing:.04em}.muted,small{color:var(--muted)}.brand-icon{border-radius:16px;background:#242b37;color:var(--gold);width:49px;height:49px;display:grid;place-items:center;flex:none}.brand-icon svg{width:30px;height:30px}.topbadge{margin-left:auto;color:var(--gold);border:1px solid #695833;border-radius:99px;padding:6px 10px;font-size:11px;white-space:nowrap}
+svg.ico{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}button,select,input{font:inherit}button,select{color:var(--ink);background:#141923;border:1px solid var(--line);border-radius:12px;padding:9px 14px;cursor:pointer}button:disabled,select:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 10px}.assets{display:flex;gap:7px}.asset.active{background:#31291a;border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px #eab95322}.tf{font-size:12px;display:flex;gap:6px;align-items:center}.tf select{padding:7px 10px}.pair{font-size:13px;color:var(--muted);letter-spacing:.05em}.price{font-size:clamp(27px,7vw,38px);font-weight:760;letter-spacing:-.035em}.price-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}.right{text-align:right}.stamp{font-size:11px;line-height:1.5}.chart-panel{border:1px solid var(--line);border-radius:17px;background:#0d121a;overflow:hidden;padding:8px}.chart-top{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 6px 7px;color:var(--muted);font-size:12px}.chart-top label{display:flex;align-items:center;gap:5px}.chart-top input{accent-color:#89c5ff}.chart-wrap{width:100%;min-height:220px;display:grid;align-items:center}#chart{width:100%;display:block;aspect-ratio:2.05;min-height:220px}.chart-actions{display:flex;align-items:center;gap:8px;padding:8px 6px 3px;color:var(--muted);font-size:11px}.chart-actions input{min-width:40px;flex:1;accent-color:var(--gold)}.chart-actions select{font-size:12px;padding:4px 7px}.chart-note{font-size:11px;color:var(--muted);padding:2px 6px 5px;line-height:1.45}.direction{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.dir{display:flex;text-align:left;align-items:center;gap:10px;min-height:111px;padding:12px;border-radius:16px;background:linear-gradient(130deg,#16232a,#141922);border-color:#345347}.dir.short{background:linear-gradient(130deg,#26202b,#141820);border-color:#65424a}.dir .round{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--green);background:#244438;flex:none}.dir.short .round{color:var(--red);background:#4b2836}.dir .round svg{width:26px;height:26px}.dir strong{font-size:14px;display:block;letter-spacing:.05em}.percent{font-size:clamp(26px,6vw,39px);font-weight:770;line-height:1.18;color:#dce7ee}.dir small{display:block;font-size:11px;line-height:1.35}.research-caption{font-size:12px;line-height:1.4;margin:9px 1px 13px;color:var(--muted);display:flex;gap:8px;justify-content:space-between;align-items:center}.link{padding:0;background:none;border:0;color:var(--gold);font-size:12px;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tile{display:flex;align-items:center;gap:8px;padding:12px 9px;background:var(--panel);border:1px solid var(--line);border-radius:13px;min-height:73px;min-width:0}.tile i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,currentColor 12%, #111722);color:var(--violet);flex:none}.tile i.gold{color:var(--gold)}.tile i.green{color:var(--green)}.tile i.blue{color:var(--blue)}.tile i.red{color:var(--red)}.tile span{display:block;color:var(--muted);font-size:11px;line-height:1.25}.tile b{font-size:clamp(12px,2.6vw,18px);display:block;margin-top:4px;overflow-wrap:anywhere;line-height:1.15}.tile em{display:block;font-style:normal;font-size:10px;color:var(--muted);line-height:1.25;margin-top:3px}.tile .bad{color:var(--red)}.tile .warn{color:var(--gold)}.run{width:100%;margin:16px 0 8px;border:1px solid #e2bc6c;background:#e8bc61;color:#15130e;font-weight:800;min-height:48px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:8px}.run:disabled{opacity:1;color:#e0bf77;background:#282217;border-color:#735f37}.spinner{width:18px;height:18px;border:2px solid #72623c;border-top-color:#f9d480;border-radius:50%;animation:spin .8s linear infinite}.hidden,[hidden]{display:none!important}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}.progress{height:4px;background:#252b34;border-radius:9px;overflow:hidden;margin:5px 0}.progress div{height:100%;background:var(--gold);width:0;transition:width .2s}.notice{font-size:12px;color:var(--muted);line-height:1.5}.alert{color:var(--gold)}.bad{color:var(--red)}details{border:1px solid var(--line);background:var(--panel);padding:11px 13px;border-radius:12px;margin-top:10px}summary{cursor:pointer;font-weight:600;font-size:13px;list-style:none;display:flex;justify-content:space-between;align-items:center}summary::after{content:'+';font-size:20px;color:var(--muted)}details[open] summary::after{content:'−'}.details-body{font-size:13px;color:var(--muted);line-height:1.6;max-height:320px;overflow:auto;overflow-wrap:anywhere;margin-top:9px}.detail-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #252d39}.detail-row b{color:var(--ink);text-align:right;font-weight:600}.level-item{border-bottom:1px solid #252d39;padding:8px 0}.level-item b{color:var(--blue)}.headlines{padding-left:16px}.headlines li{margin-bottom:8px}.empty{color:var(--muted)}@media(max-width:480px){main{padding:15px 10px 32px}.brand-icon{width:42px;height:42px}.brand{letter-spacing:0}.topbadge{font-size:10px;padding:5px 7px}.grid{gap:6px}.tile{padding:9px 6px;gap:5px;align-items:flex-start;min-height:75px}.tile i{width:24px;height:24px}.tile i svg{width:15px;height:15px}.tile span{font-size:10px}.tile em{font-size:9px}.dir{gap:7px;padding:10px}.dir .round{width:31px;height:31px}.dir .round svg{width:21px;height:21px}.tf{font-size:10px}}
+main{max-width:690px;padding-top:14px}header{padding-bottom:10px}.toolbar{margin:10px 0}.chart-wrap{min-height:0;display:block}#chart{min-height:0;height:clamp(160px,29vh,263px);aspect-ratio:auto}.dir{min-height:88px;padding:9px}.tile{min-height:60px;padding:8px}.run{min-height:42px;margin:10px 0 6px}.price{font-size:30px}.brand{font-size:23px}.chart-panel{padding:5px}.chart-note{font-size:11px}#play[hidden]{display:none}
+@media(max-width:500px){#chart{height:auto;aspect-ratio:2.05}.brand{font-size:19px}.tile{padding:7px 5px}.price{font-size:27px}}
+main{padding-top:10px}header{padding-bottom:8px;gap:10px}.brand{font-size:21px}.brand-icon{width:41px;height:41px;border-radius:12px}header small{font-size:12px}.topbadge{font-size:10px}.toolbar{margin:8px 0 6px}.asset,.tf select{font-size:14px;padding:6px 12px}.tf,.pair,#change{font-size:12px}.price{font-size:27px;line-height:1.16}.price-row{margin-bottom:6px}.stamp{font-size:10.5px}
+.dir{position:relative;justify-content:center;text-align:center;min-height:84px;padding:8px}.dir .round{position:absolute;left:7%;width:34px;height:34px}.dir .percent{font-size:32px}.dir strong,.dir small,.dir .percent{display:block;text-align:center}.direction{margin-top:8px}.research-caption{margin:6px 0 8px}.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:6px}.tile{min-height:55px;padding:7px 9px}.tile b{font-size:16px}.tile i{height:30px;width:30px}.chart-panel.empty{border:0;background:transparent;padding:0}.empty .chart-wrap,.empty .chart-top,.empty .chart-actions{display:none}.chart-note{padding:3px 5px}.chart-actions{padding:3px 5px}.chart-top{padding:2px 5px}.chart-wrap{overflow:hidden}#chart{width:100%;height:auto;aspect-ratio:2.65;min-height:0}#chartNote:empty{display:none}.notice:empty{display:none}.run{margin-top:8px}.matrix{width:100%;border-collapse:collapse;text-align:right;font-size:12px}.matrix th,.matrix td{padding:6px 4px;border-bottom:1px solid var(--line)}.matrix th:first-child,.matrix td:first-child{text-align:left}.matrix .ref{color:var(--gold)}#signalNote{color:var(--gold);font-size:12px;line-height:1.45}.dir small{font-size:11px}
+@media(max-width:540px){.brand{font-size:18px}header small{font-size:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dir .round{left:5px;width:24px;height:24px}.dir .round svg{width:16px;height:16px}.dir .percent{font-size:26px}.dir .round{top:6px}.price{font-size:25px}.dir small{font-size:10px}.asset,.tf select{font-size:13px;padding:7px 10px}#chart{aspect-ratio:2.05}.tile b{font-size:14px}.tile i{width:26px;height:26px}.chart-top{font-size:11px}}
+@media(max-width:350px){.dir .round{display:none}.topbadge{padding:4px;font-size:9px}.brand{font-size:16px}}
+.chart-top{flex-wrap:wrap;gap:5px;font-size:11px}.chart-top span{margin-right:auto}.chart-top label{gap:2px}.chart-top input{margin:2px;accent-color:#e8bc61}#targetLine{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;padding:4px 6px;font-size:12px}#targetLine b{font-size:13px}#targetLine span{color:var(--muted)}#contextLine{font-size:12px;line-height:1.5;margin:3px 0 6px;color:#c1d2e8}.chart-panel.empty #targetLine{display:none}.dir .percent{line-height:1.08}#chart{aspect-ratio:2.35}#signalNote{margin-bottom:5px}
+@media(max-width:520px){.chart-top span{width:100%}#chart{aspect-ratio:1.65}#targetLine span{width:100%;order:3;text-align:center}.chart-top label{font-size:12px}}
+ 
+.chart-top label{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;min-height:44px;min-width:86px;border:1px solid #394351;border-radius:12px;font-size:13px;color:#b6c3d5;touch-action:manipulation}
+.chart-top label:has(:checked){background:#30281b;border-color:#af8843;color:#ffda87}
+.chart-top label:focus-within{outline:2px solid white}
+.chart-top label input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.chart-top label:has(:checked)::before{content:'✓';margin-right:4px}
+.chart-top label[hidden],#targetLine[hidden]{display:none}
+#chart{aspect-ratio:auto;display:block}
+#targetLine{padding:1px 0;font-size:11px;align-items:center;gap:2px}
+#targetLine b{font-size:12px}
+.chart-actions{padding:0}
+/* Real rounded borders. Transparent touch padding outside the visible face. */
+.asset,#tf,#zoom,.chart-top label{box-sizing:border-box;min-height:0;height:30px;border:1px solid #394351;border-radius:8px;background:#171e29;color:#d6dfec;padding:0 8px;font:500 13px/1.2 system-ui;box-shadow:none}
+.asset.active,.chart-top label:has(:checked){background:#332b1d;border-color:#cda554;color:#ffda87;box-shadow:none}
+.asset{min-width:48px;position:relative}
+#tf,#zoom{width:60px;padding-inline:5px}
+.chart-top label{min-width:78px;font-size:12px;padding:0 4px}
+.chart-top label::before{content:'✓';visibility:hidden;margin-right:3px}
+.chart-top label:has(:checked)::before{visibility:visible;margin-right:3px}
+.toolbar{margin:7px 0 4px}
+details[hidden],#detailsBtn[hidden]{display:none}
+@media(pointer:coarse),(max-width:590px){
+ .toolbar,.chart-top{min-height:44px;align-items:center}
+ .toolbar{margin:2px 0}
+ .asset::after{content:'';position:absolute;inset:-8px 0}
+ .chart-top label input{inset:-8px 0 auto;height:44px}
+ #tf,#zoom{width:62px}
+ #tf,#zoom{border:1px solid #394351;border-radius:8px;height:36px;box-sizing:border-box}
+ #pan{height:44px}
+}
+#pan{margin:0}
+@media(max-width:590px){
+.chart-top span{display:none}.chart-top label{flex:1;min-width:0}
+#targetLine span{width:auto;order:0}
+#targetLine b{font-size:11px}
+}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<defs>
+<symbol id="logo" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="m3 15 6-6 5 6 7-9"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m3 17 7-7 4 4 7-9m-6 0h6v6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m3 7 7 7 4-4 7 9m-6 0h6v-6"/></symbol>
+<symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 8h-5v8h5M9 12h5m-3-6v2m0 8v2"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M4 19v-5m5 5V9m6 10V5m5 14V2"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6Z"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="dollar" viewBox="0 0 24 24"><path d="M12 2v20m5-16H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6" transform="translate(0 -2) scale(1 .95)"/></symbol>
+<symbol id="pct" viewBox="0 0 24 24"><path d="M5 19 19 5"/><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/></symbol>
+<symbol id="bank" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6ZM4 20h16M3 22h18M6 11v7m6-7v7m6-7v7"/></symbol>
+<symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
+</defs></svg>
+<main>
+<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.1</div></header>
+<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
+<div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance spot</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>Analysis TF 1H</div></div></div>
+<div class="chart-panel empty" id="chartPanel">
+<div class="chart-top"><span id="chartSource">Closed OHLCV · volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><label><input id="levelsToggle" type="checkbox" checked>Archive</label></div>
+<div class="chart-wrap"><svg id="chart" preserveAspectRatio="xMidYMid meet" viewBox="0 0 720 350" role="img" aria-label="Price candlesticks and volume"></svg></div>
+<div id="targetLine" hidden><b id="longPrice" style="color:var(--green)"></b><span id="basis"></span><b id="shortPrice" style="color:var(--red)"></b></div><div class="chart-actions"><label for="zoom">Bars</label><select id="zoom"><option value="24">24</option><option value="40">40</option><option value="60" selected>60</option><option value="80">80</option><option value="120">120</option></select><label for="pan">History</label><input id="pan" type="range" min="0" max="0" value="0" aria-label="Scroll through historical candles"></div>
+<div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
+</div>
+<div class="direction"><button class="dir" id="longCard" aria-label="LONG historical target evidence"><span class="round"><svg class="ico"><use href="#up"/></svg></span><span><strong>LONG</strong><span class="percent" id="longValue">—</span><small id="longHint">Not calculated</small></span></button><button class="dir short" id="shortCard" aria-label="SHORT historical target evidence"><span class="round"><svg class="ico"><use href="#down"/></svg></span><span><strong>SHORT</strong><span class="percent" id="shortValue">—</span><small id="shortHint">Not calculated</small></span></button></div>
+<div class="research-caption"><span id="conclusion">Historical frequencies are not trading probabilities.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
+<div id="signalNote"></div><div id="contextLine"></div><div class="grid" id="tiles">
+<div class="tile" hidden><i class="gold"><svg class="ico"><use href="#coin"/></svg></i><div><span id="priceLabel">BTC Price</span><b id="priceTile">—</b></div></div>
+<div class="tile" hidden><i class="green"><svg class="ico"><use href="#target"/></svg></i><div><span>Target ROI</span><b id="targetTile">—</b><em id="targetMeta"></em></div></div>
+<div class="tile" hidden><i><svg class="ico"><use href="#layers"/></svg></i><div><span>Source availability</span><b id="coverage">—</b><em id="coverageMeta"></em></div></div>
+<div class="tile" hidden><i class="blue"><svg class="ico"><use href="#dollar"/></svg></i><div><span>DXY</span><b id="dxy">—</b><em id="dxyMeta">Daily data</em></div></div>
+<div class="tile" hidden><i class="red"><svg class="ico"><use href="#bars"/></svg></i><div><span>OI 24h</span><b id="oi">—</b><em>Binance perpetual</em></div></div>
+<div class="tile" hidden><i class="green"><svg class="ico"><use href="#pct"/></svg></i><div><span>Funding</span><b id="funding">—</b><em>Last reported rate</em></div></div>
+</div>
+<form id="runForm" method="post" action="/run-form"><input type="hidden" name="asset" id="formAsset" value="BTC"><button type="submit" class="run" id="run" aria-label="Run analysis — Запустить анализ"><span class="spinner" id="spinner" hidden></span><svg class="ico" id="play"><use href="#playIcon"/></svg><span id="runLabel">Run analysis</span></button></form>
+<div class="progress" id="progress" hidden><div id="progressBar"></div></div>
+<div class="notice" role="status" id="status">Connecting…</div>
+<div class="notice alert" id="warning"></div>
+<details id="speedPanel" hidden><summary>Time to target · 2 / 4 / 6 / 12H</summary><div class="details-body" id="speedDetails"></div></details>
+<details id="timePanel"  hidden><summary>Time of day &amp; sessions</summary><div class="details-body" id="timeDetails"></div></details>
+<details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
+<details id="curvePanel" hidden><summary>Target vs drawdown</summary><div id="curve" class="details-body"></div></details>
+<details hidden id="evidencePanel"><summary>Historical evidence</summary><div class="details-body" id="evidence">No result yet.</div></details>
+<details hidden id="levelsPanel"><summary>Knowledge base · author levels</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
+<details hidden><summary>Market indicators &amp; sources</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
+<details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
+<details id="logPanel"><summary>Журнал проверок</summary><div class="details-body" id="logBody"></div></details>
+</main>
+<script>
+window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
+</script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), q=(sel)=>Array.from(document.querySelectorAll(sel));
+const NS='http://www.w3.org/2000/svg';
+let asset='BTC', result=null, busy=false, timer=null;
+let epoch=0;
+const tg=window.Telegram?.WebApp;
+tg?.ready();tg?.expand();
+async function api(op,fields={}){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),18000);
+ try{
+  const r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({op,auth:tg?.initData,...fields})});
+  if(!r.ok)throw Error(({401:'Откройте заново через своего бота.',409:'В очереди уже есть запрос. Подождите минуту.',503:'Проверьте настройки Vercel и Redis.'})[r.status]||'Ошибка подключения');
+  return await r.json()
+ }finally{clearTimeout(timer)}
+}
+async function fetchResult(name){
+ const job=await api('run',{asset:name});
+ const end=Date.now()+150000;
+ while(Date.now()<end){
+  await new Promise(done=>setTimeout(done,2500));
+  const data=await api('result',{id:job.id});
+  if(data.payload)return data.payload
+ }
+ throw Error('Нет ответа. Проверьте, запущен ли компьютер и TELEGRAM_51.cmd.');
+}
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
+const percent=(n,d=2)=>Number.isFinite(n)?fmt(n,d)+'%':'—';
+const signed=(n,d=2)=>Number.isFinite(n)?(n>0?'+':'')+percent(n,d):'—';
+const stamp=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toISOString().slice(0,16).replace('T',' ')+' UTC':'—';
+const t=x=>Date.parse(x);
+function text(id,val){$(id).textContent=val}
+function svg(tag,attr={},label){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attr))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;return n}
+function add(tag,attr,label){const n=svg(tag,attr,label);$('chart').append(n);return n}
+function row(parent,label,value){const div=document.createElement('div'),s=document.createElement('span'),b=document.createElement('b');div.className='detail-row';s.textContent=label;b.textContent=value;div.append(s,b);parent.append(div)}
+function note(parent,value){const p=document.createElement('p');p.textContent=value;parent.append(p)}
+function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
+$('longCard').onclick=()=>showDetails('evidencePanel');$('shortCard').onclick=()=>showDetails('evidencePanel');$('detailsBtn').onclick=()=>showDetails('evidencePanel');
+if(window.innerWidth<600)$('zoom').value='40';
+let lastWidth=0;
+if(window.ResizeObserver)new ResizeObserver(entries=>{
+ const w=Math.round(entries[0].contentRect.width);
+ if(w && w!==lastWidth){lastWidth=w;draw()}
+}).observe($('chart').parentElement);
+function preparePan(){const rows=result?.candle_chart?.timeframes?.[$('tf').value]||[];$('pan').max=Math.max(0,rows.length-Number($('zoom').value));$('pan').value=$('pan').max;$('pan').disabled=Number($('pan').max)===0;draw()}
+$('tf').onchange=preparePan;$('zoom').onchange=preparePan;$('pan').oninput=draw;$('levelsToggle').onchange=draw;$('targetsToggle').onchange=draw;$('zonesToggle').onchange=draw;
+function draw(){
+ const chart=$('chart');chart.replaceChildren();
+ const data=result?.candle_chart, rows=data?.timeframes?.[$('tf').value]||[];
+ chart.setAttribute('aria-label',asset+' '+$('tf').value+' closed candles, base volume');
+ $('chartPanel').classList.toggle('empty',!rows.length);
+ if(!rows.length){text('chartNote',result?'Candles unavailable · see Market indicators & sources.':'Run analysis to load market candles.');return}
+ const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
+ const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
+ const H=mobile?310:356, X=3,R=W-(mobile?78:104),Y=13,B=H-61,V=H-24,T=H-6;
+ chart.style.height=H+'px';chart.setAttribute('viewBox','0 0 '+W+' '+H);
+ const ctx=result.market_context||{},labels=[];
+ const latest=offset+view.length===rows.length, start=t(view[0].time), candleEnd=t(view.at(-1).end);
+ const step=t(view[0].end)-start, end=latest?Math.max(candleEnd,Math.min(t(data.as_of),candleEnd+step)):candleEnd;
+ const span=Math.max(step,end-start), x=ts=>X+(ts-start)/span*(R-X);
+ let high=Math.max(...view.map(c=>c.high)),low=Math.min(...view.map(c=>c.low));
+ const archive=latest&&$('levelsToggle').checked?(result.author_levels?.levels||[]):[];
+ const zones=latest&&$('zonesToggle').checked?(ctx.zones||[]):[];
+ const targets=latest&&$('targetsToggle').checked?ctx.targets:null;
+ $('targetLine').hidden=!targets;
+ if(targets){
+   text('longPrice','LONG '+fmt(Number(targets.long)));text('shortPrice','SHORT '+fmt(Number(targets.short)));
+   text('basis',mobile?'±'+percent(targets.move_pct):ctx.basis+' · ±'+percent(targets.move_pct)+' · '+fmt(targets.roi_pct,1)+'% gross at '+fmt(targets.leverage,1)+'×');
+   high=Math.max(high,Number(targets.long));low=Math.min(low,Number(targets.short));
+ }
+ if(latest&&ctx.reference){low=Math.min(low,ctx.reference);high=Math.max(high,ctx.reference)}
+ const pad=Math.max((high-low)*.08,high*.001);
+ low=Math.max(0,low-pad);high+=pad;
+ const outside=[];
+ for(const z of zones)if(z.pivot<low||z.pivot>high)outside.push((z.pivot>high?'↑ ':'↓ ')+(z.role==='support'?'S ':'R ')+fmt(z.pivot,1));
+ const y=p=>B-(p-low)/(high-low)*(B-Y), maxv=Math.max(...view.map(c=>c.volume),1);
+ for(let i=0;i<=4;i++){const val=high-(high-low)*i/4,yy=y(val);add('line',{x1:X,x2:R,y1:yy,y2:yy,stroke:'#25303c','stroke-width':.8,'stroke-dasharray':'3 4'});}
+ const defs=add('defs');const clip=svg('clipPath',{id:'plotClip'});clip.append(svg('rect',{x:X,y:Y,width:R-X,height:B-Y}));defs.append(clip);
+ const levels=archive.slice(0,3);
+ const rendered=[];
+ const bracket=points=>points.map(p=>[x(t(p.time)),y(p.low),y(p.high)]);
+ const overlayGroup=add('g',{'clip-path':'url(#plotClip)'});
+ function mark(price,label,color,dash,from=X){
+   if(price<low||price>high)return;
+   const yy=y(price);
+   overlayGroup.append(svg('line',{x1:from,x2:R,y1:yy,y2:yy,stroke:color,'stroke-width':1.5,'stroke-dasharray':dash}));
+   if(label)labels.push({yy,label,color});
+ }
+ if(latest&&ctx.reference&&(targets||zones.length||archive.length))mark(ctx.reference,'','#d6dce6','2 4');
+ if(targets){
+   mark(Number(targets.long),'','#6fe8b6','3 5',X);
+   mark(Number(targets.short),'','#ff929f','3 5',X);
+ }
+ for(const z of zones){
+    const color=z.role==='support'?'#45cf97':'#f16b7f';
+    if(z.high<low||z.low>high)continue;
+    const left=Math.max(X,Math.min(R-5,x(t(z.confirmed))));
+    overlayGroup.append(svg('rect',{x:left,y:y(z.high),width:R-left,height:Math.max(1,y(z.low)-y(z.high)),fill:color,opacity:.16}));
+    mark(z.pivot,(z.role==='support'?'S ':'R ')+fmt(z.pivot,1),color,'9 5',left);
+ }
+ for(const l of levels){
+   const pts=l.points||[];if(pts.length<2||t(pts[0].time)>end||t(pts.at(-1).time)<start)continue;
+   const edge=pts.at(-1), price=(edge.low+edge.high)/2;
+   if(t(edge.time)<=end&&(price>high||price<low))outside.push((price>high?'↑ ':'↓ ')+(l.review_status==='candidate'?'Hist? ':'Hist ')+fmt(price,1));
+   if(Math.min(...pts.map(p=>p.low))>high||Math.max(...pts.map(p=>p.high))<low)continue;
+   const arr=bracket(pts),color=l.review_status==='candidate'?'#8ab6eb':'#91ceff';
+   if(l.shape==='zone')overlayGroup.append(svg('polygon',{points:arr.map(p=>p[0]+','+p[1]).concat([...arr].reverse().map(p=>p[0]+','+p[2])).join(' '),fill:color,'fill-opacity':.12}));
+   for(const j of l.shape==='zone'?[1,2]:[1])overlayGroup.append(svg('polyline',{points:arr.map(p=>p[0]+','+p[j]).join(' '),stroke:color,fill:'none','stroke-width':1.5,'stroke-dasharray':l.review_status==='candidate'?'2 4':'8 5'}));
+   rendered.push(l);
+   const lastPoint=pts.at(-1),mid=(lastPoint.low+lastPoint.high)/2;
+   if(mid>=low&&mid<=high&&t(lastPoint.time)<=end)labels.push({yy:y(mid),label:(l.review_status==='candidate'?'H? ':'H ')+fmt(mid,1),color});
+ }
+ const g=add('g',{'clip-path':'url(#plotClip)'});
+ const width=Math.max(1,Math.min(12,step/span*(R-X)*.72));
+ for(const c of view){
+  const xx=x(t(c.time)+step/2),col=c.close>=c.open?'#39c68f':'#e76173';
+  g.append(svg('line',{x1:xx,x2:xx,y1:y(c.high),y2:y(c.low),stroke:col,'stroke-width':1.15}));
+  const body=svg('rect',{x:xx-width/2,y:Math.min(y(c.close),y(c.open)),width,height:Math.max(1,Math.abs(y(c.close)-y(c.open))),fill:col,rx:.5});
+  body.append(svg('title',{},stamp(c.time)+' | O '+fmt(c.open)+' H '+fmt(c.high)+' L '+fmt(c.low)+' C '+fmt(c.close)+' | Vol '+fmt(c.volume)));g.append(body);
+  const vh=c.volume/maxv*(V-B-7);add('rect',{x:xx-width/2,y:V-vh,width,height:vh,fill:col,opacity:.55});
+ }
+ const ticks=mobile?2:4;
+ for(let i=0;i<ticks;i++){
+   const ts=i===ticks-1?candleEnd:t(view[Math.floor(view.length*i/(ticks-1))].time);
+   add('text',{x:X+(R-X)*i/(ticks-1),y:T,fill:'#adbbcc','font-size':11,'text-anchor':!i?'start':i===ticks-1?'end':'middle'},new Date(ts).toISOString().slice(5,16).replace('T',' '));
+ }
+ // Targets have their own lane. Price coordinates always stay on the true scale.
+ if(targets){
+   for(const [key,color] of [['long','#75f3c6'],['short','#ff94a1']]){
+     const yy=y(Number(targets[key])), top=key==='long';
+     const blocked=pos=>view.some(c=>x(t(c.time))<X+45&&y(c.high)<pos+10&&y(c.low)>pos-10);
+     let ty=Math.min(B-8,Math.max(Y+8,yy+(top?-10:10)));
+     if(blocked(ty)||Math.abs(y(Number(targets.long))-y(Number(targets.short)))<18){
+       add('path',{d:'M'+X+' '+(yy-4)+' l6 4 -6 4Z',fill:color});continue
+     }
+     add('rect',{x:X,y:ty-8,width:43,height:16,rx:4,fill:'#101823',stroke:color});
+     add('text',{x:X+21,y:ty+4,'text-anchor':'middle',fill:color,'font-size':10,'font-weight':700},key.toUpperCase());
+   }
+ }
+ labels.sort((a,b)=>a.yy-b.yy);
+ let next=Y+4;
+ for(const p of labels){p.at=Math.max(next,p.yy);next=p.at+20}
+ next=B-3;
+ for(const p of [...labels].reverse()){p.at=Math.min(next,p.at);next=p.at-20}
+ for(let i=0;i<=4;i++){
+   const price=high-(high-low)*i/4, yy=y(price);
+   if(labels.every(p=>Math.abs(p.at-yy)>18))add('text',{x:R+9,y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
+ }
+ for(const p of labels){
+   add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
+   add('text',{x:R+9,y:p.at+4,fill:p.color,'font-size':mobile?11:13,'font-weight':600},p.label);
+ }
+ text('chartSource',result.asset+'/USDT · '+$('tf').value.toUpperCase()+' · '+data.source);
+ const stale=data.stale||Date.now()-t(data.last_closed_at)>7200000;
+ text('chartNote',[stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):'',...outside].filter(Boolean).join(' · '));
+ for(const id of ['levelsToggle','targetsToggle','zonesToggle']){
+    $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
+ }
+}
+function rangeText(bounds){
+ if(!bounds)return 'n/a';
+ return percent(bounds[0],1)+(bounds[0]===bounds[1]?'':'–'+percent(bounds[1],1));
+}
+function renderCurve(r){
+ const rows=r.drawdown_curve, risk=r.path_risk, box=$('curve');
+ box.replaceChildren();$('curvePanel').hidden=!rows?.length||!risk;text('signalNote','');
+ if(!rows?.length||!risk)return;
+ const ref=rows.find(p=>p.threshold_pct===risk.threshold_price_pct);
+ if(ref)text('signalNote','Target before '+percent(ref.threshold_pct)+' adverse move · LONG '+rangeText(ref.long?.first_pct)+' · SHORT '+rangeText(ref.short?.first_pct));
+ let tbl=document.createElement('table');tbl.className='matrix';
+ function line(arr,header=false,active=false){
+  const tr=document.createElement('tr');if(active)tr.className='ref';
+  for(const value of arr){const td=document.createElement(header?'th':'td');td.textContent=value;tr.append(td)}tbl.append(tr)
+ }
+ line(['Move','LONG first','SHORT first'],true);
+ for(const p of rows)line([percent(p.threshold_pct),rangeText(p.long?.first_pct),rangeText(p.short?.first_pct)],false,p===ref);
+ box.append(tbl);
+ note(box,'Share of all '+risk.analog_count+' analogs reaching the target before each adverse move. Ranges reflect unknown paths or intrabar order.');
+ for(const side of ['long','short']){
+  const value=ref?.[side];if(!value)continue;
+  const [a,b]=value.after_count;
+  row(box,side.toUpperCase()+' · target after adverse move',value.hits?(a===b?a:a+'–'+b)+' of '+value.hits+' hits':'No hits');
+ }
+ const val=r.validation_curve;
+ if(val){
+  note(box,'Separate validation sample · '+val.windows+' non-overlapping windows · all market conditions. Descriptive comparison only.');
+  tbl=document.createElement('table');tbl.className='matrix';
+  line(['Move','LONG first','SHORT first'],true);
+  for(const p of val.curve.thresholds){
+    const bounds=side=>{const b=p.sides[side].target_first;return b?rangeText([b.lower_pct,b.upper_pct]):'n/a'};
+    line([percent(Number(p.threshold_price_pct)),bounds('long'),bounds('short')],false,Number(p.threshold_price_pct)===risk.threshold_price_pct);
+  }
+  box.append(tbl)
+ }
+}
+function clearScreen(){
+ q('details:not(#logPanel)').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
+ q('.tile').forEach(el=>el.hidden=true);$('curvePanel').hidden=true;text('signalNote','');
+ $('timePanel').hidden=true;$('speedPanel').hidden=true;$('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
+ $('tf').disabled=true;$('tf').value='1h';
+ result=null; text('pair',asset+'/USDT · Binance spot');text('priceLabel',asset+' Price');
+ for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
+ text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
+ text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Historical frequencies are not trading probabilities.');
+ text('warning','');for(const id of ['evidence','levelDetails','marketDetails','news'])text(id,'No result yet.');preparePan();
+}
+function render(r){
+ if(r.dashboard_version!=='4.6')throw Error('inactive');
+ result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
+ text('pair',asset+'/USDT · Binance spot');text('priceLabel',asset+' Price');
+ if(!Number.isFinite(r.price))text('pair',asset+'/USDT · spot ticker unavailable');
+ text('price',Number.isFinite(r.price)?'$'+fmt(r.price):'—');text('priceTile',Number.isFinite(r.price)?'$'+fmt(r.price):'—');
+ text('change',Number.isFinite(r.change_pct)?signed(r.change_pct)+' / 24h':'Market snapshot');text('snapshotAt',stamp(r.ticker_time||r.completed_at));
+ const frames=r.candle_chart?.timeframes||{};
+ $('tf').disabled=!frames['1h']?.length;
+ $('tf').options[1].disabled=!frames['4h']?.length;
+ if(!frames[$('tf').value]?.length)$('tf').value='1h';
+ $('levelsToggle').parentElement.hidden=!r.author_levels?.levels?.length;
+ renderCurve(r);
+ const speedBox=$('speedDetails');speedBox.replaceChildren();
+ $('speedPanel').hidden=!r.target_speed;
+ if(r.target_speed){
+   note(speedBox,'First touch of ±'+percent(r.target_speed.target)+' from the next perpetual open. Cumulative frequencies, before costs and without stops.');
+   for(const key of ['analogs','history']){
+     const data=r.target_speed[key];
+     if(!data)continue;
+     note(speedBox,(key==='analogs'?'Current analogs':'Validation history')+' · '+data.windows+' windows');
+     const table=document.createElement('table');table.className='matrix';
+     function cells(values,header=false){
+       const tr=document.createElement('tr');
+       for(const value of values){const td=document.createElement(header?'th':'td');td.textContent=value;tr.append(td)}
+       table.append(tr);
+     }
+     cells(['By','LONG','SHORT'],true);
+     for(const [hour,item] of Object.entries(data.horizons)){
+       cells([hour+'H',percent(item.long.frequency_pct,1),percent(item.short.frequency_pct,1)]);
+     }
+     speedBox.append(table);
+   }
+   note(speedBox,'A touch by 2H also counts at 4H, 6H and 12H. Outcomes can overlap. The main cards still use 6H.');
+ }
+ const timeBox=$('timeDetails');timeBox.replaceChildren();
+ let groups=0;
+ for(const [key,g] of Object.entries(r.session_study||{})){
+   const x=g.stats;if(!x?.windows)continue;
+   const name=key==='hour_utc'?g.label+':00 UTC':(g.label==='outside'?'Outside sessions':g.label.replaceAll('_',' ').replaceAll('+',' + '));
+   row(timeBox,name+' · '+x.windows,'LONG '+percent(100*x.long.hits/x.windows,1)+' / SHORT '+percent(100*x.short.hits/x.windows,1));groups++;
+ }
+ $('timePanel').hidden=!groups;
+ if(groups)note(timeBox,'6H target hits in similar time slots. Groups overlap.');
+ const ctx=r.market_context||{},details=$('contextDetails');details.replaceChildren();
+ $('targetsToggle').parentElement.hidden=!ctx.targets;
+ $('zonesToggle').parentElement.hidden=!ctx.zones?.length;
+ $('contextPanel').hidden=!ctx.flow_end;
+ const d=ctx.divergence||{};
+ const labels={aligned:'Both flows agree',spot_against:'Spot flow opposes price',perp_against:'Perp flow opposes price',both_against:'Both flows oppose price',zero_component:'Flat price or zero flow'};
+ const verdict=labels[d.state];
+ const inPath=Object.entries(ctx.obstacles||{}).filter(([,v])=>v.length).map(([side,v])=>side.toUpperCase()+' · '+v.join(', '));
+ const summary=verdict?['6H perp '+(d.price>0?'↑':d.price<0?'↓':'→'),verdict]:[];
+ if(Number.isFinite(ctx.oi_change_6h_pct))summary.push('OI 6H '+signed(ctx.oi_change_6h_pct));
+ if(inPath.length)summary.push('On path: '+inPath.join(' / '));
+ const regimes={up:'Uptrend',down:'Downtrend',range:'Range',high_volatility:'High volatility',impulse_up:'Up impulse',impulse_down:'Down impulse'};
+ if(r.regimes?.length)summary.unshift(...r.regimes.map(k=>regimes[k]));
+ text('contextLine',summary.join(' · '));
+ if(ctx.flow_end){
+   note(details,verdict?'6H perpetual close vs. aggressive trade imbalance in USDT. OI measures exposure, not direction.':'No complete price and flow comparison for this snapshot.');
+   if(Number.isFinite(ctx.flows?.futures?.close_return_pct))row(details,'Perp close to close · 6H',signed(ctx.flows.futures.close_return_pct));
+ }
+ if(ctx.targets)row(details,'Gross ROI · '+fmt(ctx.targets.leverage,1)+'×',fmt(ctx.targets.roi_pct,1)+'%');
+ if(ctx.reference)row(details,'Reference · '+ctx.basis,fmt(ctx.reference));
+ if(ctx.targets)note(details,'Illustrative prices from this snapshot. Historical tests use the next perpetual bar open. Execution costs excluded.');
+ for(const z of ctx.zones||[])row(details,'Conditional '+z.role+' · '+z.touches+' pivot(s)',fmt(z.low)+' – '+fmt(z.high));
+ for(const [side,v] of Object.entries(ctx.obstacles||{}))row(details,side.toUpperCase()+' · levels on path',v.join(', ')||'None identified');
+ for(const [k,v] of Object.entries(ctx.flows||{})){
+   if(Number.isFinite(v.quote_delta))row(details,k+' ΔCVD · 6H USDT',fmt(v.quote_delta)+' · '+signed(v.quote_imbalance_pct));
+   row(details,k+' CVD · 6H',fmt(v.cvd_base)+' '+asset);
+   row(details,k+' flow / volume',signed(v.imbalance_pct));
+   row(details,k+' price change',signed(v.change_pct));
+ }
+ if(ctx.flow_end)row(details,'Flow window ends',stamp(ctx.flow_end));
+ $('contextPanel').hidden=!(ctx.flow_end||ctx.targets||ctx.zones?.length);
+ if(ctx.zones?.length)note(details,'R = resistance · S = support. Levels and flows do not change the historical rates.');
+ const a=r.research||{},good=a.status==='computed',tiles=r.market_tiles||{};
+ for(const side of ['long','short']){const v=good?a.sides?.[side]?.frequency_pct:null;text(side+'Value',percent(v,1));text(side+'Hint',good?'Historical hit rate':'Not calculated')}
+ let n=r.requested_sections,available=r.available_sections,coverage=Number.isFinite(n)&&n>0&&Number.isFinite(available)&&available>=0&&available<=n?available/n*100:null;
+ if(r.data_quality)coverage=r.data_quality.source_pct;
+ text('coverage',percent(coverage,0));$('coverage').className=coverage!==null&&coverage<30?'bad':'';
+ text('coverageMeta',coverage===null?'':available+'/'+n+' sections');
+ text('targetTile',percent(tiles.target_roi?.value,1));text('targetMeta',tiles.target_roi?fmt(tiles.target_roi.leverage,0)+'× · gross target':'Not calculated');
+ text('dxy',fmt(tiles.dxy?.value));text('dxyMeta',tiles.dxy?tiles.dxy.observed_at+(tiles.dxy.stale?' · stale':' · daily'):'Daily data unavailable');
+ text('oi',signed(tiles.oi_24h?.value));text('funding',signed(tiles.funding?.value,4));
+ for(const [id,value] of Object.entries({priceTile:r.price,targetTile:tiles.target_roi?.value,coverage,dxy:tiles.dxy?.value,oi:tiles.oi_24h?.value,funding:tiles.funding?.value}))$(id).closest('.tile').hidden=!Number.isFinite(value);
+ text('conclusion',good?a.analog_count+' similar periods · '+a.target.horizon_bars+'h · historical only':'No validated directional score.');
+ const issues=r.data_quality?.issues||[];
+ const warn=[];
+ if(r.journal_failed)warn.push('Analysis could not be saved.');
+ if(issues.includes('inconsistent_counts')||issues.includes('quality_unavailable'))warn.push('Source counts unverified.');
+ if(issues.includes('clock_order')||issues.includes('missing_timestamp'))warn.push('Check snapshot timestamps.');
+ if(issues.includes('ticker_time')&&t(r.ticker_time)>t(r.completed_at))warn.push('Ticker time ahead of snapshot.');
+ if(issues.some(x=>x.endsWith('_age')))warn.push('Some sources may be stale.');
+ if(coverage!==null&&coverage<30)warn.push('Less than 30% of source sections available — insufficient source data.');if(a.feature_status==='stale_candles'||r.candle_chart?.stale||Date.now()-t(r.candle_chart?.last_closed_at)>7200000)warn.push('Candle data stale.');if(r.ticker_time&&Date.now()-t(r.ticker_time)>600000)warn.push('Ticker older than 10 minutes.');if(tiles.dxy?.stale)warn.push('DXY may be stale.');if(!good)warn.push('Historical comparison unavailable.');text('warning',warn.join(' '));
+ const evidence=$('evidence');evidence.replaceChildren();
+ $('evidencePanel').hidden=$('detailsBtn').hidden=!good;
+ if(good){
+   const n=a.analog_count;
+   note(evidence,n+' similar periods · ±'+percent(a.target.target_price_pct)+' in '+a.target.horizon_bars+'H. Both targets can be reached.');
+   for(const side of ['long','short']){
+     const x=a.sides[side],v=r.synthesis?.sides[side],tag=side.toUpperCase();
+     row(evidence,tag+' · hits',x.hits+' / '+n+' · '+percent(x.frequency_pct,1));
+     if(v?.by_2h!=null)row(evidence,tag+' · within 2H',v.by_2h+' / '+n);
+     const b=r.path_risk?.sides[side]?.target_before_adverse;
+     if(b)row(evidence,tag+' · before '+percent(r.path_risk.threshold_price_pct)+' adverse move',(b.lower_count===b.upper_count?b.lower_count:b.lower_count+'–'+b.upper_count)+' / '+n);
+     if(Number.isFinite(x.baseline_pct))row(evidence,tag+' · full training history',percent(x.baseline_pct,1));
+   }
+   row(evidence,'Both targets / neither',a.joint_target_counts.both+' / '+a.joint_target_counts.neither);
+   if(r.synthesis){
+     note(evidence,'All validation periods · first half → second half ('+r.synthesis.validation_windows+' total).');
+     for(const side of ['long','short'])row(evidence,side.toUpperCase(),r.synthesis.sides[side].validation_halves_pct.map(x=>percent(x,1)).join(' → '));
+   }
+   note(evidence,'Historical touches exclude costs. Ranges indicate uncertain order or missing data.');
+ }
+ const levels=$('levelDetails');levels.replaceChildren();
+ const lines=r.author_levels?.levels||[];$('levelsPanel').hidden=!lines.length;
+ for(const l of lines)row(levels,(l.review_status==='approved'?'Reviewed':'Unverified')+' · '+l.role,fmt(l.points.at(-1).low)+' '+l.currency+' · '+(l.venue||'Unknown venue')+' · '+stamp(l.published_at).slice(0,10));
+ if(lines.length)note(levels,'Archive references can be from a different contract. H? means unverified.');
+ const m=$('marketDetails');m.replaceChildren();let count=0;
+ for(const [k,v] of Object.entries(r.metrics||{}))if(Number.isFinite(v)){row(m,k.replaceAll('_',' ').toUpperCase(),fmt(v,4));count++}
+ for(const [k,v] of Object.entries(r.data_quality?.missing||{}))if(v>0){row(m,k.replaceAll('_',' '),v+' unavailable');count++}
+ m.parentElement.hidden=!count;
+ const news=$('news');news.replaceChildren();news.parentElement.hidden=!r.headlines?.length;
+ for(const h of r.headlines||[])note(news,h.title+' · '+h.source+' · '+(h.published||''));
+ preparePan();
+}
+function setBusy(v){busy=v;$('run').disabled=v;$('spinner').hidden=!v;$('play').toggleAttribute('hidden',v);$('progress').hidden=!v;text('runLabel',v?'Analyzing market…':'Run analysis');q('.asset').forEach(b=>b.disabled=v)}
+$('logPanel').ontoggle=async()=>{
+ if(!$('logPanel').open)return;
+ const box=$('logBody');box.replaceChildren();
+ try{
+  note(box,"Загружаю…");const d=await fetchResult('journal'),s=d.states;box.replaceChildren();
+  row(box,'Ожидают проверки',String(s.pending||0));row(box,'Проверено',String(s.done||0));
+  if(d.retries)row(box,'Повтор загрузки',String(d.retries));
+  if(s.unscored)row(box,'Без оценки',String(s.unscored));
+  if(s.failed||s.interrupted)row(box,'Прервано или ошибка',String((s.failed||0)+(s.interrupted||0)));
+  for(const [a,x] of Object.entries(d.groups)){
+    const g=x.all;row(box,a+' · направление через 6 ч',g.correct+' / '+g.direction_trials);
+    row(box,a+' · первая цель',g.first_correct+' / '+g.first_trials);
+  }
+  note(box,'Проверка по фьючерсу с первой полной минуты после расчёта. Окна могут пересекаться.');
+ }catch(e){note(box,'Не удалось открыть журнал.')}
+};
+async function runAnalysis(event){
+ event.preventDefault();if(busy)return;
+ setBusy(true);text('status','Запрос отправлен · жду расчёт на компьютере…');
+ $('progressBar').style.width='100%';
+ try{
+   const answer=await fetchResult(asset);
+   if(answer.status!=='done'||answer.result?.asset!==asset)throw Error('Расчёт не завершён.');
+   $('logPanel').open=false;render(answer.result);text('status','')
+ }catch(e){text('status',(result?'Показан прошлый снимок. ':'')+e.message)}
+ finally{setBusy(false)}
+}
+q('.asset').forEach(b=>b.onclick=()=>{if(busy)return;++epoch;asset=b.dataset.asset;$('formAsset').value=asset;q('.asset').forEach(el=>{el.classList.toggle('active',el===b);el.setAttribute('aria-pressed',String(el===b))});clearScreen();text('status','Ready. Run analysis for '+asset+'.')});
+clearScreen();
+$('runForm').addEventListener('submit',runAnalysis);
+if(!tg?.initData){$('run').disabled=true;text('status','Откройте приложение из личного чата с ботом.')}
+else text('status','Выберите актив и запустите анализ.');
+})();
+</script></body></html>
