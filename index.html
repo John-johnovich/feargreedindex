@@ -53,6 +53,21 @@ details[hidden],#detailsBtn[hidden]{display:none}
 #targetLine b{font-size:11px}
 }
 #signalNote{font-weight:600;color:#f0ce83;line-height:1.5}#contextLine{font-size:12px;line-height:1.5}.detail-row{gap:8px}.detail-row b{text-align:right}.tile em{overflow-wrap:anywhere}.dir .percent{font-size:clamp(18px,6.1vw,30px)}.chart-note:empty{display:none}#news p{line-height:1.45;overflow-wrap:anywhere}
+
+html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repeat:no-repeat}
+#outlook{font-size:13px;font-weight:600;margin-top:8px;line-height:1.4}
+#pairDetails .detail-row{align-items:baseline}
+#pairDetails b{font-size:12px}
+@media(max-width:600px) and (min-height:520px){
+ main.waiting{--space:clamp(4px,calc((100vh - 475px)/12),26px);--space:clamp(4px,calc((100dvh - 475px)/12),26px);padding-top:calc(10px + var(--space));padding-bottom:env(safe-area-inset-bottom,12px)}
+ main.waiting .toolbar{margin:var(--space) 0}
+ main.waiting .price-row{margin-bottom:var(--space)}
+ main.waiting .chart-panel.empty{padding-block:var(--space);text-align:center}
+ main.waiting .direction{margin-top:var(--space)}
+ main.waiting .dir{min-height:calc(84px + var(--space))}
+ main.waiting .research-caption{margin-block:var(--space)}
+ main.waiting #runForm{margin-top:var(--space)}
+}
 </style>
 </head>
 <body>
@@ -71,8 +86,8 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <symbol id="bank" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6ZM4 20h16M3 22h18M6 11v7m6-7v7m6-7v7"/></symbol>
 <symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
 </defs></svg>
-<main>
-<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.3</div></header>
+<main class="waiting" id="dashboard">
+<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.4</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
@@ -81,7 +96,7 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <div id="targetLine" hidden><b id="longPrice" style="color:var(--green)"></b><span id="basis"></span><b id="shortPrice" style="color:var(--red)"></b></div><div class="chart-actions"><label for="zoom">Bars</label><select id="zoom"><option value="24">24</option><option value="40">40</option><option value="60" selected>60</option><option value="80">80</option><option value="120">120</option></select><label for="pan">History</label><input id="pan" type="range" min="0" max="0" value="0" aria-label="Scroll through historical candles"></div>
 <div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
 </div>
-<div class="direction"><button class="dir" id="longCard" aria-label="LONG historical target evidence"><span class="round"><svg class="ico"><use href="#up"/></svg></span><span><strong>LONG</strong><span class="percent" id="longValue">—</span><small id="longHint">Not calculated</small></span></button><button class="dir short" id="shortCard" aria-label="SHORT historical target evidence"><span class="round"><svg class="ico"><use href="#down"/></svg></span><span><strong>SHORT</strong><span class="percent" id="shortValue">—</span><small id="shortHint">Not calculated</small></span></button></div>
+<div id="outlook" hidden></div><div class="direction"><button class="dir" id="longCard" aria-label="LONG historical target evidence"><span class="round"><svg class="ico"><use href="#up"/></svg></span><span><strong>LONG</strong><span class="percent" id="longValue">—</span><small id="longHint">Not calculated</small></span></button><button class="dir short" id="shortCard" aria-label="SHORT historical target evidence"><span class="round"><svg class="ico"><use href="#down"/></svg></span><span><strong>SHORT</strong><span class="percent" id="shortValue">—</span><small id="shortHint">Not calculated</small></span></button></div>
 <div class="research-caption"><span id="conclusion">Choose an asset to see its 6h outlook.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
 <div id="signalNote"></div><div id="contextLine"></div><div class="grid" id="tiles">
 <div class="tile" hidden><i class="gold"><svg class="ico"><use href="#coin"/></svg></i><div><span id="priceLabel">BTC Price</span><b id="priceTile">—</b></div></div>
@@ -95,8 +110,9 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
 <div class="notice" role="status" id="status">Connecting…</div>
 <div class="notice alert" id="warning"></div>
+<details id="pairPanel" hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
-<details hidden id="evidencePanel"><summary>Target paths</summary><div class="details-body" id="evidence">No result yet.</div></details>
+<details hidden id="evidencePanel"><summary>Target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
 <details hidden id="levelsPanel"><summary>Knowledge base · author levels</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
@@ -157,7 +173,7 @@ function draw(){
  const data=result?.candle_chart, rows=data?.timeframes?.[$('tf').value]||[];
  chart.setAttribute('aria-label',asset+' '+$('tf').value+' candles, base volume');
  $('chartPanel').classList.toggle('empty',!rows.length);
- if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'Run analysis to load market candles.');return}
+ if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'6h outlook · ±1.09% price targets');return}
  const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
  const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
  const H=mobile?310:356, X=3,R=W-(mobile?78:104),Y=13,B=H-61,V=H-24,T=H-6;
@@ -265,7 +281,7 @@ function draw(){
     $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
  }
 }
-function clearScreen(){clearInterval(timer);
+function clearScreen(){$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
  $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
@@ -278,6 +294,7 @@ function clearScreen(){clearInterval(timer);
 }
 function render(r){
  if(r.dashboard_version!=='4.6')throw Error('inactive');
+ $('dashboard').classList.remove('waiting');$('outlook').hidden=true;$('pairPanel').hidden=true;
  result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
  text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  if(!Number.isFinite(r.price))text('pair',asset+'/USDT · spot ticker unavailable');
@@ -304,6 +321,7 @@ function render(r){
    $(side+'Card').disabled=!n;
  }
  const warnings=[];
+ if(n&&!r.assessment?.pair)warnings.push('No synchronized BTC / ETH comparison.');
  if(!f)warnings.push('Request-time futures data unavailable. Context only.');
  if(f?.minute_proxy)warnings.push('Using last minute close. No verified trade in this minute.');
  if(f?.delayed&&!f.minute_proxy)warnings.push('Delayed reference price.');
@@ -313,9 +331,9 @@ function render(r){
     text('conclusion',n?'6h target touches · '+n+' matches · uncalibrated':'6h targets · ±1.09%');
     if(n){
        const a=f.long.direction,b=f.short.direction;
-       const conflict=(a-b)*(f.long.hits-f.short.hits)<0;
+
        text('signalNote','6h close · ↑ '+percent(100*a/n,1)+'   ↓ '+percent(100*b/n,1)+(n>a+b?'   Flat '+percent(100*(n-a-b)/n,1):''));
-       if(conflict)warnings.push('Target touches and closing direction disagree.');
+
        row(e,'Reference price','$'+fmt(r.price));
        for(const side of ['long','short']){
           const v=f[side],tag=side.toUpperCase();
@@ -329,11 +347,52 @@ function render(r){
        note(e,'Similar minutes in the last '+Math.round(f.days)+' days. Both targets can be hit. Pullbacks exclude the hit minute. Costs excluded.');
        note(e,'Matched on price, range and futures flow'+(f.spot_used?', spot flow':'')+(f.oi_used?', open interest':'')+'. Levels and news are context only.');
     }
+    const assessment=r.assessment||{},votes=assessment.votes,pair=assessment.pair;
     const obstacles=[];
-    for(const [side,v] of Object.entries(ctx.obstacles||{})){
-       if(v.length)obstacles.push(side.toUpperCase()+' · '+v.join(', '));
+    const label=x=>x==='long'?'Higher':x==='short'?'Lower':'Even';
+    const sideName=x=>x==='tie'?'Even':x.toUpperCase();
+    if(votes){
+       const direction=votes.direction==='tie'?'Closes evenly split':votes.direction==='short'?'6h close leans lower':'6h close leans higher';
+       const delta=votes.gaps.hits;
+       const summary=delta===0?'equal target counts':delta===1?'one extra '+sideName(votes.hits)+' touch':
+         sideName(votes.hits)+' touched more often';
+       text('outlook',direction+' · '+summary);
+       $('outlook').hidden=false;
+       if(votes.conflict)warnings.push('Close, touch and first-hit counts do not all agree.');
+       if(votes.gaps.direction===1)warnings.push('Only one case separates higher and lower closes.');
+       if(votes.first_order_uncertain&&f.ambiguous)warnings.push('Intraminute order can affect the first-hit comparison.');
+       row(e,'Most frequent first hit',votes.first_order_uncertain&&f.ambiguous?'Unclear':sideName(votes.first));
     }
+    for(const side of ['long','short']){
+       const tag=side.toUpperCase(),routes=assessment.routes?.[side]||[],q=assessment.paths?.[side];
+       const first=routes[0];
+       if(first)obstacles.push(tag+' · '+first.label+' '+(first.inside?'at entry':percent(first.distance)+' away'));
+       if(q){
+          const bounds=(lo,extra)=>String(lo)+(extra?'–'+(lo+extra):'')+' / '+n;
+          row(e,tag+' · target before 0.50% pullback',bounds(q.target,q.unknown));
+          row(e,tag+' · 0.50% pullback first',bounds(q.pullback,q.unknown));
+       }
+       for(const z of routes)row(details,tag+' · '+z.label,fmt(z.edge)+' · '+percent(z.distance));
+    }
+    if(assessment.paths)note(e,'0.50% is a comparison threshold. Ranges reflect unknown order within a minute.');
     text('contextLine',obstacles.join('   /   '));
+    if(pair){
+       const box=$('pairDetails');box.replaceChildren();$('pairPanel').hidden=false;
+       for(const key of ['BTC','ETH']){
+           const v=pair[key];
+           row(box,key+' · close / touches',label(v.direction)+' / '+sideName(v.hits)+(v.gaps.hits===1?' (by 1)':''));
+       }
+       if(Number.isFinite(pair.correlation))row(box,'Hourly returns · '+pair.hours+'h correlation',fmt(pair.correlation,2));
+       if(pair.close==='opposite')warnings.push('BTC and ETH close estimates diverge.');
+       if(pair.touch==='opposite'&&pair.close==='same')note(box,'Target counts favor opposite sides, but the closing direction agrees.');
+       const study=pair.study;
+       if(study){
+          row(box,'Similar splits · 6h windows',study.matched+' / '+study.tested);
+          if(study.matched)row(box,'Actual opposite closes',study.opposite_closes+' / '+study.matched);
+          if(study.exact)row(box,'Exact sides · opposite closes',study.exact_split+' / '+study.exact);
+          note(box,'Recent replay at minute closes. Small samples are descriptive only.');
+       }
+    }
     for(const [label,value] of [['Price · 1h',f.move60],['Spot taker imbalance · 15m',f.spot15],['Perp taker imbalance · 15m',f.flow15],['Open interest · 1h',f.oi1]]){
        if(Number.isFinite(value))row(details,label,signed(value));
     }
@@ -373,11 +432,11 @@ function render(r){
 function setBusy(v){busy=v;$('run').disabled=v;$('spinner').hidden=!v;$('play').toggleAttribute('hidden',v);$('progress').hidden=!v;text('runLabel',v?'Analyzing market…':'Run analysis');q('.asset').forEach(b=>b.disabled=v)}
 async function runAnalysis(event){
  event.preventDefault();if(busy)return;
- setBusy(true);text('status','Matching market conditions…');
+ setBusy(true);text('status','Comparing BTC and ETH…');
  $('progressBar').style.width='100%';
  try{
    const answer=await fetchResult(asset);
-   if(answer.status==='done'&&!answer.result?.request_ms)throw new PilotError('Update the desktop worker to 5.3.');
+   if(answer.status==='done'&&answer.result?.pilot!=='5.4')throw new PilotError('Start the 5.4 desktop worker, then reopen the app.');
    if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
    render(answer.result);text('status','')
  }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}
