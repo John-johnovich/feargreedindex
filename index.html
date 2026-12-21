@@ -68,6 +68,21 @@ html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repea
  main.waiting .research-caption{margin-block:var(--space)}
  main.waiting #runForm{margin-top:var(--space)}
 }
+
+.chart-wrap{position:relative}
+#archiveMenu{position:relative;color:#9ecfff;background:#142237;border:1px solid #426084;border-radius:8px;height:30px;min-height:0;padding:0 7px;font-size:12px}
+#archiveMenu:after{content:"";position:absolute;inset:-7px 0}
+@media(max-width:590px){#archiveMenu{flex:1;min-width:0;padding:0 2px}}
+#levelTags button{position:absolute;right:0;height:44px;min-height:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;font:600 11px/15px system-ui;padding:0 0 0 3px;white-space:nowrap;border:0;background:transparent;box-shadow:none}
+#levelTags small{font:500 11px/13px system-ui;color:#9acaff}
+#levelSheet{position:fixed;inset:auto 0 0;margin:0 auto;color:#e9f1fb;background:#101722;border:1px solid #304357;border-radius:18px 18px 0 0;width:min(100%,520px);max-width:100%;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+#levelSheet::backdrop{background:#020610aa}
+#levelSheet section{display:flex;align-items:center;justify-content:space-between}
+#sheetBody{max-height:65vh;overflow:auto;overscroll-behavior:contain;font-size:13px}
+#sheetBody p{color:#b6c5d6;line-height:1.45}
+#sheetBody button,#levelDetails button,#closeSheet{font-size:13px;min-height:44px;color:#a9d5ff}
+#sheetBody button,#levelDetails button{width:100%;margin-top:6px}
+body:has(dialog[open]){overflow:hidden}
 </style>
 </head>
 <body>
@@ -87,12 +102,12 @@ html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repea
 <symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
 </defs></svg>
 <main class="waiting" id="dashboard">
-<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.4</div></header>
+<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.5</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
-<div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><label><input id="levelsToggle" type="checkbox" checked>Archive</label></div>
-<div class="chart-wrap"><svg id="chart" preserveAspectRatio="xMidYMid meet" viewBox="0 0 720 350" role="img" aria-label="Price candlesticks and volume"></svg></div>
+<div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="archiveMenu" hidden>Archive</button></div>
+<div class="chart-wrap"><svg id="chart" preserveAspectRatio="xMidYMid meet" viewBox="0 0 720 350" role="img" aria-label="Price candlesticks and volume"></svg><div id="levelTags"></div></div>
 <div id="targetLine" hidden><b id="longPrice" style="color:var(--green)"></b><span id="basis"></span><b id="shortPrice" style="color:var(--red)"></b></div><div class="chart-actions"><label for="zoom">Bars</label><select id="zoom"><option value="24">24</option><option value="40">40</option><option value="60" selected>60</option><option value="80">80</option><option value="120">120</option></select><label for="pan">History</label><input id="pan" type="range" min="0" max="0" value="0" aria-label="Scroll through historical candles"></div>
 <div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
 </div>
@@ -113,10 +128,10 @@ html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repea
 <details id="pairPanel" hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
 <details hidden id="evidencePanel"><summary>Target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
-<details hidden id="levelsPanel"><summary>Knowledge base · author levels</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
+<details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
-</main>
+</main><dialog id="levelSheet" aria-labelledby="sheetTitle"><section><strong id="sheetTitle"></strong><button type="button" id="closeSheet">Close</button></section><div id="sheetBody"></div></dialog>
 <script>
 window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
 </script>
@@ -166,17 +181,101 @@ if(window.ResizeObserver)new ResizeObserver(entries=>{
  const w=Math.round(entries[0].contentRect.width);
  if(w && w!==lastWidth){lastWidth=w;draw()}
 }).observe($('chart').parentElement);
+let pinned=null;
+function midpoint(l){const p=l.points.at(-1);return (p.low+p.high)/2}
+function pickLevels(ref,zones,archive,pin){
+ const candidates=zones.map(z=>({z,price:z.pivot,lo:z.low,hi:z.high}));
+ for(const l of [...archive].sort((a,b)=>Number(b===pin)-Number(a===pin)||Math.abs(midpoint(a)-ref)-Math.abs(midpoint(b)-ref))){
+   const p=l.points.at(-1),price=midpoint(l);
+   const hit=candidates.find(c=>c.z&&!c.l&&c.lo<=p.high&&p.low<=c.hi&&(price>=ref)===(c.price>=ref));
+   if(hit&&l!==pin)hit.l=l;
+   else candidates.push({l,price,lo:p.low,hi:p.high});
+ }
+ const distance=c=>Math.max(0,c.lo-ref,ref-c.hi);
+ return [true,false].map(up=>candidates.filter(c=>(c.price>=ref)===up)
+   .sort((a,b)=>Number(b.l===pin)-Number(a.l===pin)||distance(a)-distance(b)||Math.abs(a.price-ref)-Math.abs(b.price-ref))[0]).filter(Boolean);
+}
+const panel=$('levelSheet'),body=$('sheetBody');
+function action(parent,title,fn){
+ const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;parent.append(b);return b
+}
+function sheet(title){
+ text('sheetTitle',title);body.replaceChildren();if(!panel.open)panel.showModal();body.scrollTop=0
+}
+$('closeSheet').onclick=()=>panel.close();
+function listLevels(box,lines){
+ for(const l of [...lines].sort((a,b)=>t(b.published_at)-t(a.published_at))){
+   action(box,(l.review_status==='approved'?'H ':'H? ')+fmt(midpoint(l))+' · '+stamp(l.published_at).slice(0,10)+'  ›',()=>inspectLevel({l,price:midpoint(l)}));
+ }
+}
+function archiveMenu(){
+ sheet('Author levels');
+ const toggle=$('levelsToggle');
+ action(body,toggle.checked?'Hide author levels':'Show author levels',()=>{toggle.checked=!toggle.checked;pinned=null;draw();panel.close()});
+ if(pinned)action(body,'Restore nearest levels',()=>{pinned=null;draw();panel.close()});
+ note(body,'H? means unverified. Select a level to see its history or fit it on the chart.');
+ listLevels(body,result.author_levels.levels)
+}
+$('archiveMenu').onclick=archiveMenu;
+function inspectLevel({l,z,price}){
+ sheet((z?(z.role==='support'?'Support':'Resistance'):'Author level')+' · '+fmt(price));
+ const line=(k,v)=>row(body,k,v);
+ if(result.market_context?.reference)line('From reference',signed(100*(price/result.market_context.reference-1)));
+ if(z){
+  line('Calculated zone',fmt(z.low)+' – '+fmt(z.high));
+  line('Confirmed pivots',z.touches);line('Confirmed',stamp(z.confirmed));
+ }
+ if(z?.activity){
+   line('Zone retests · after confirmation',z.activity.tests);
+   line('From above / below',z.activity.above+' / '+z.activity.below);
+   line('Held / broke / reclaimed',z.activity.held+' / '+z.activity.breaks+' / '+z.activity.reclaimed);
+   line('Inside band / incomplete',z.activity.unresolved+' / '+z.activity.pending);
+   if(z.activity.last)line('Last test · bar open',stamp(z.activity.last));
+ }
+ if(!l){
+   note(body,'Closed 1H bars · ±0.10% tolerance. Two closes beyond 0.25% reset the count. Outcomes use the second close after a test.');
+   return
+ }
+ const a=l.activity;
+ line('Author level',fmt(midpoint(l))+' · '+(l.review_status==='approved'?'Reviewed':'Unverified'));
+ line('Original role',String(l.role||'unknown').replaceAll('_',' '));
+ line('Source',(['BingX','Bybit','Binance'].find(v=>v.toLowerCase()===l.venue?.toLowerCase())||'Archive')+' · '+l.original_currency);
+ line('Published',stamp(l.published_at));
+ action(body,pinned===l?'Restore nearest levels':'Fit this level on chart',()=>{
+   pinned=pinned===l?null:l;$('levelsToggle').checked=true;preparePan();panel.close();$('chartPanel').scrollIntoView({block:'nearest'})
+ });
+ if(a){
+   line('Closed 1H bars',a.hours);line('Counted from',stamp(a.since));
+   line('Separate tests',a.tests);
+   if(a.tests){
+    line('From above / below',a.above+' / '+a.below);
+    line('Held / broke / reclaimed',a.held+' / '+a.breaks+' / '+a.reclaimed);
+    line('Role reversals',a.flips);line('Inside band / incomplete',a.unresolved+' / '+a.pending);
+    if(a.volume_n)line('Above median volume',a.high_volume+' of '+a.volume_n);
+    if(a.reaction!=null)line('Median reaction · 2 bars',signed(a.reaction));
+    line('Last test · bar open',stamp(a.last));
+   }
+   note(body,'Binance perpetual · ±0.10% tolerance. Two closes beyond 0.25% reset the count. Positive reaction means a move back toward the approach side. Tests measure activity only.');
+ }else note(body,'Too few eligible closed hours to count tests.');
+ if(l.forecasts?.length){
+  note(body,'Forecasts in the same publication · original conditions may apply');
+  for(const f of l.forecasts)line(stamp(l.published_at).slice(0,10),f.direction.toUpperCase()+' · '+(f.status==='approved'?'Reviewed':'Unverified'));
+ }
+ action(body,'All author levels',archiveMenu)
+}
+
 function preparePan(){const rows=result?.candle_chart?.timeframes?.[$('tf').value]||[];$('pan').max=Math.max(0,rows.length-Number($('zoom').value));$('pan').value=$('pan').max;$('pan').disabled=Number($('pan').max)===0;draw()}
 $('tf').onchange=preparePan;$('zoom').onchange=preparePan;$('pan').oninput=draw;$('levelsToggle').onchange=draw;$('targetsToggle').onchange=draw;$('zonesToggle').onchange=draw;
 function draw(){
- const chart=$('chart');chart.replaceChildren();
+ const chart=$('chart');chart.replaceChildren();$('levelTags').replaceChildren();
+ $('archiveMenu').hidden=!result?.author_levels?.levels?.length;
  const data=result?.candle_chart, rows=data?.timeframes?.[$('tf').value]||[];
  chart.setAttribute('aria-label',asset+' '+$('tf').value+' candles, base volume');
  $('chartPanel').classList.toggle('empty',!rows.length);
  if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'6h outlook · ±1.09% price targets');return}
  const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
  const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
- const H=mobile?310:356, X=3,R=W-(mobile?78:104),Y=13,B=H-61,V=H-24,T=H-6;
+ const H=mobile?310:356, X=3,R=W-(mobile?88:104),Y=13,B=H-61,V=H-24,T=H-6;
  chart.style.height=H+'px';chart.setAttribute('viewBox','0 0 '+W+' '+H);
  const ctx=result.market_context||{},labels=[];
  const latest=offset+view.length===rows.length, start=t(view[0].time), candleEnd=t(view.at(-1).end);
@@ -193,15 +292,15 @@ function draw(){
    high=Math.max(high,Number(targets.long));low=Math.min(low,Number(targets.short));
  }
  if(latest&&ctx.reference){low=Math.min(low,ctx.reference);high=Math.max(high,ctx.reference)}
+ const selected=pickLevels(ctx.reference,zones,archive,pinned);
+ if(pinned&&archive.includes(pinned)){high=Math.max(high,pinned.points.at(-1).high);low=Math.min(low,pinned.points.at(-1).low)}
+ text('archiveMenu',pinned&&latest?'Reset':$('levelsToggle').checked?'Archive':'Archive off');
+ $('archiveMenu').onclick=pinned&&latest?()=>{pinned=null;draw()}:archiveMenu;
  const pad=Math.max((high-low)*.08,high*.001);
  low=Math.max(0,low-pad);high+=pad;
- const outside=[];
- for(const z of zones)if(z.pivot<low||z.pivot>high)outside.push((z.pivot>high?'↑ ':'↓ ')+(z.role==='support'?'S ':'R ')+fmt(z.pivot,1));
  const y=p=>B-(p-low)/(high-low)*(B-Y), maxv=Math.max(...view.map(c=>c.volume),1);
  for(let i=0;i<=4;i++){const val=high-(high-low)*i/4,yy=y(val);add('line',{x1:X,x2:R,y1:yy,y2:yy,stroke:'#25303c','stroke-width':.8,'stroke-dasharray':'3 4'});}
  const defs=add('defs');const clip=svg('clipPath',{id:'plotClip'});clip.append(svg('rect',{x:X,y:Y,width:R-X,height:B-Y}));defs.append(clip);
- const levels=archive.slice(0,3);
- const rendered=[];
  const bracket=points=>points.map(p=>[x(t(p.time)),y(p.low),y(p.high)]);
  const overlayGroup=add('g',{'clip-path':'url(#plotClip)'});
  function mark(price,label,color,dash,from=X){
@@ -215,24 +314,22 @@ function draw(){
    mark(Number(targets.long),'','#6fe8b6','3 5',X);
    mark(Number(targets.short),'','#ff929f','3 5',X);
  }
- for(const z of zones){
-    const color=z.role==='support'?'#45cf97':'#f16b7f';
-    if(z.high<low||z.low>high)continue;
-    const left=Math.max(X,Math.min(R-5,x(t(z.confirmed))));
-    overlayGroup.append(svg('rect',{x:left,y:y(z.high),width:R-left,height:Math.max(1,y(z.low)-y(z.high)),fill:color,opacity:.16}));
-    mark(z.pivot,(z.role==='support'?'S ':'R ')+fmt(z.pivot,1),color,'9 5',left);
- }
- for(const l of levels){
-   const pts=l.points||[];if(pts.length<2||t(pts[0].time)>end||t(pts.at(-1).time)<start)continue;
-   const edge=pts.at(-1), price=(edge.low+edge.high)/2;
-   if(t(edge.time)<=end&&(price>high||price<low))outside.push((price>high?'↑ ':'↓ ')+(l.review_status==='candidate'?'Hist? ':'Hist ')+fmt(price,1));
-   if(Math.min(...pts.map(p=>p.low))>high||Math.max(...pts.map(p=>p.high))<low)continue;
-   const arr=bracket(pts),color=l.review_status==='candidate'?'#8ab6eb':'#91ceff';
-   if(l.shape==='zone')overlayGroup.append(svg('polygon',{points:arr.map(p=>p[0]+','+p[1]).concat([...arr].reverse().map(p=>p[0]+','+p[2])).join(' '),fill:color,'fill-opacity':.12}));
-   for(const j of l.shape==='zone'?[1,2]:[1])overlayGroup.append(svg('polyline',{points:arr.map(p=>p[0]+','+p[j]).join(' '),stroke:color,fill:'none','stroke-width':1.5,'stroke-dasharray':l.review_status==='candidate'?'2 4':'8 5'}));
-   rendered.push(l);
-   const lastPoint=pts.at(-1),mid=(lastPoint.low+lastPoint.high)/2;
-   if(mid>=low&&mid<=high&&t(lastPoint.time)<=end)labels.push({yy:y(mid),label:(l.review_status==='candidate'?'H? ':'H ')+fmt(mid,1),color});
+ for(const item of selected){
+   const {l,z,price}=item, above=price>high,below=price<low;
+   const color=z?(z.role==='support'?'#54d8a3':'#ff8091'):'#90caff';
+   const name=z?(z.role==='support'?'S':'R'):(l.review_status==='approved'?'H':'H?');
+   const secondary=l?(z?(l.review_status==='approved'?'H+ ':'H? '):'')+(l.activity?'×'+l.activity.tests:''):(z?.activity?'×'+z.activity.tests:'');
+   labels.push({yy:y(Math.min(high,Math.max(low,price))),label:(above?'↑ ':below?'↓ ':'')+name+' '+fmt(price,price>=100000?0:1),color,item,secondary});
+   if(above||below)continue;
+   if(z){
+     const left=Math.max(X,Math.min(R-8,x(t(z.confirmed))));
+     overlayGroup.append(svg('rect',{x:left,y:y(z.high),width:R-left,height:Math.max(1,y(z.low)-y(z.high)),fill:color,opacity:.16}));
+     mark(price,'',color,'9 5',left);
+   }else{
+     const arr=bracket(l.points);
+     if(l.shape==='zone')overlayGroup.append(svg('polygon',{points:arr.map(p=>p[0]+','+p[1]).concat([...arr].reverse().map(p=>p[0]+','+p[2])).join(' '),fill:color,'fill-opacity':.12}));
+     overlayGroup.append(svg('polyline',{points:arr.map(p=>p[0]+','+(p[1]+p[2])/2).join(' '),stroke:color,fill:'none','stroke-width':1.5,'stroke-dasharray':l.review_status==='candidate'?'2 4':'8 5'}));
+   }
  }
  const g=add('g',{'clip-path':'url(#plotClip)'});
  const width=Math.max(1,Math.min(12,step/span*(R-X)*.72));
@@ -262,26 +359,28 @@ function draw(){
    }
  }
  labels.sort((a,b)=>a.yy-b.yy);
- let next=Y+4;
- for(const p of labels){p.at=Math.max(next,p.yy);next=p.at+20}
- next=B-3;
- for(const p of [...labels].reverse()){p.at=Math.min(next,p.at);next=p.at-20}
+ let next=Y+14;
+ for(const p of labels){p.at=Math.max(next,p.yy);next=p.at+46}
+ next=B-14;
+ for(const p of [...labels].reverse()){p.at=Math.min(next,p.at);next=p.at-46}
  for(let i=0;i<=4;i++){
    const price=high-(high-low)*i/4, yy=y(price);
-   if(labels.every(p=>Math.abs(p.at-yy)>18))add('text',{x:R+9,y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
+   if(labels.every(p=>Math.abs(p.at-yy)>24))add('text',{x:R+9,y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
  }
  for(const p of labels){
    add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
-   add('text',{x:R+9,y:p.at+4,fill:p.color,'font-size':mobile?11:13,'font-weight':600},p.label);
+   const tag=action($('levelTags'),p.label,()=>inspectLevel(p.item));
+   Object.assign(tag.style,{top:(p.at-22)+'px',width:(W-R-5)+'px',color:p.color});
+   if(p.secondary){const second=document.createElement('small');second.textContent=p.secondary;tag.append(second)}
  }
  text('chartSource',result.asset+'/USDT · '+$('tf').value.toUpperCase()+' · '+data.source+(latest&&view.at(-1).forming?' · forming':''));
  const stale=data.stale||Date.now()-t(data.last_closed_at)>7200000;
- text('chartNote',[latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):'',...outside].filter(Boolean).join(' · '));
- for(const id of ['levelsToggle','targetsToggle','zonesToggle']){
+ text('chartNote',[latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):''].filter(Boolean).join(' · '));
+ for(const id of ['targetsToggle','zonesToggle']){
     $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
  }
 }
-function clearScreen(){$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
+function clearScreen(){pinned=null;if(panel.open)panel.close();$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
  $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
@@ -304,7 +403,7 @@ function render(r){
  $('tf').disabled=!frames['1h']?.length;
  $('tf').options[1].disabled=!frames['4h']?.length;
  if(!frames[$('tf').value]?.length)$('tf').value='1h';
- $('levelsToggle').parentElement.hidden=!r.author_levels?.levels?.length;
+ pinned=null;
  const f=r.perspective,ctx=r.market_context||{},tiles=r.market_tiles||{},n=f?.samples||0;
  const details=$('contextDetails'),e=$('evidence'),m=$('marketDetails'),news=$('news'),levels=$('levelDetails');
  for(const box of [details,e,m,news,levels])box.replaceChildren();
@@ -403,7 +502,7 @@ function render(r){
  for(const [k,v] of Object.entries(ctx.flows||{}))if(Number.isFinite(v.quote_delta))row(details,(k==='spot'?'Spot':'Perp')+' CVD · 6h closed',fmt(v.quote_delta,0)+' USDT');
  $('contextPanel').hidden=!details.children.length;
  const lines=r.author_levels?.levels||[];$('levelsPanel').hidden=!lines.length;
- for(const l of lines)row(levels,(l.review_status==='approved'?'Reviewed':'Unverified')+' · '+String(l.role).replaceAll('_',' '),fmt(l.points.at(-1).low)+' · '+stamp(l.published_at).slice(0,10));
+ listLevels(levels,lines);
  if(lines.length)note(levels,'Historical levels may refer to other contracts.');
  const old=r.research;
  m.parentElement.hidden=old?.status!=='computed';
@@ -436,7 +535,7 @@ async function runAnalysis(event){
  $('progressBar').style.width='100%';
  try{
    const answer=await fetchResult(asset);
-   if(answer.status==='done'&&answer.result?.pilot!=='5.4')throw new PilotError('Start the 5.4 desktop worker, then reopen the app.');
+   if(answer.status==='done'&&answer.result?.pilot!=='5.5')throw new PilotError('Start the 5.5 desktop worker, then reopen the app.');
    if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
    render(answer.result);text('status','')
  }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}

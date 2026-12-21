@@ -58,7 +58,7 @@ def dispatch(data):
         return 200,{'guest':redis('GET',prefix+'guest')}
     if op=='check':
         redis('GET',prefix+'pending')
-        return 200,{'version':'5.1','access':True,'request_clock':True,'pilot':'5.4'}
+        return 200,{'version':'5.1','access':True,'request_clock':True,'pilot':'5.5'}
     if op=='take':
         raw=redis('GETDEL',prefix+'pending')
         job=json.loads(raw) if isinstance(raw,str) else raw
