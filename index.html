@@ -52,6 +52,7 @@ details[hidden],#detailsBtn[hidden]{display:none}
 #targetLine span{width:auto;order:0}
 #targetLine b{font-size:11px}
 }
+#signalNote{font-weight:600;color:#f0ce83;line-height:1.5}#contextLine{font-size:12px;line-height:1.5}.detail-row{gap:8px}.detail-row b{text-align:right}.tile em{overflow-wrap:anywhere}.dir .percent{font-size:clamp(18px,6.1vw,30px)}.chart-note:empty{display:none}#news p{line-height:1.45;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -71,17 +72,17 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
 </defs></svg>
 <main>
-<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.2</div></header>
+<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.3</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
-<div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance spot</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>Analysis TF 1H</div></div></div>
+<div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
-<div class="chart-top"><span id="chartSource">Closed OHLCV · volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><label><input id="levelsToggle" type="checkbox" checked>Archive</label></div>
+<div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><label><input id="levelsToggle" type="checkbox" checked>Archive</label></div>
 <div class="chart-wrap"><svg id="chart" preserveAspectRatio="xMidYMid meet" viewBox="0 0 720 350" role="img" aria-label="Price candlesticks and volume"></svg></div>
 <div id="targetLine" hidden><b id="longPrice" style="color:var(--green)"></b><span id="basis"></span><b id="shortPrice" style="color:var(--red)"></b></div><div class="chart-actions"><label for="zoom">Bars</label><select id="zoom"><option value="24">24</option><option value="40">40</option><option value="60" selected>60</option><option value="80">80</option><option value="120">120</option></select><label for="pan">History</label><input id="pan" type="range" min="0" max="0" value="0" aria-label="Scroll through historical candles"></div>
 <div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
 </div>
 <div class="direction"><button class="dir" id="longCard" aria-label="LONG historical target evidence"><span class="round"><svg class="ico"><use href="#up"/></svg></span><span><strong>LONG</strong><span class="percent" id="longValue">—</span><small id="longHint">Not calculated</small></span></button><button class="dir short" id="shortCard" aria-label="SHORT historical target evidence"><span class="round"><svg class="ico"><use href="#down"/></svg></span><span><strong>SHORT</strong><span class="percent" id="shortValue">—</span><small id="shortHint">Not calculated</small></span></button></div>
-<div class="research-caption"><span id="conclusion">Historical frequencies are not trading probabilities.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
+<div class="research-caption"><span id="conclusion">Choose an asset to see its 6h outlook.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
 <div id="signalNote"></div><div id="contextLine"></div><div class="grid" id="tiles">
 <div class="tile" hidden><i class="gold"><svg class="ico"><use href="#coin"/></svg></i><div><span id="priceLabel">BTC Price</span><b id="priceTile">—</b></div></div>
 <div class="tile" hidden><i class="green"><svg class="ico"><use href="#target"/></svg></i><div><span>Target ROI</span><b id="targetTile">—</b><em id="targetMeta"></em></div></div>
@@ -94,13 +95,10 @@ details[hidden],#detailsBtn[hidden]{display:none}
 <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
 <div class="notice" role="status" id="status">Connecting…</div>
 <div class="notice alert" id="warning"></div>
-<details id="speedPanel" hidden><summary>Time to target · 2 / 4 / 6 / 12H</summary><div class="details-body" id="speedDetails"></div></details>
-<details id="timePanel"  hidden><summary>Time of day &amp; sessions</summary><div class="details-body" id="timeDetails"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
-<details id="curvePanel" hidden><summary>Target vs drawdown</summary><div id="curve" class="details-body"></div></details>
-<details hidden id="evidencePanel"><summary>Historical evidence</summary><div class="details-body" id="evidence">No result yet.</div></details>
+<details hidden id="evidencePanel"><summary>Target paths</summary><div class="details-body" id="evidence">No result yet.</div></details>
 <details hidden id="levelsPanel"><summary>Knowledge base · author levels</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
-<details hidden><summary>Market indicators &amp; sources</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
+<details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
 </main>
 <script>
@@ -126,7 +124,7 @@ async function api(op,fields={}){
 }
 async function fetchResult(name){
  const job=await api('run',{asset:name});
- const end=Date.now()+150000;
+ const end=Date.now()+180000;
  while(Date.now()<end){
   await new Promise(done=>setTimeout(done,2500));
   const data=await api('result',{id:job.id});
@@ -157,9 +155,9 @@ $('tf').onchange=preparePan;$('zoom').onchange=preparePan;$('pan').oninput=draw;
 function draw(){
  const chart=$('chart');chart.replaceChildren();
  const data=result?.candle_chart, rows=data?.timeframes?.[$('tf').value]||[];
- chart.setAttribute('aria-label',asset+' '+$('tf').value+' closed candles, base volume');
+ chart.setAttribute('aria-label',asset+' '+$('tf').value+' candles, base volume');
  $('chartPanel').classList.toggle('empty',!rows.length);
- if(!rows.length){text('chartNote',result?'Candles unavailable · see Market indicators & sources.':'Run analysis to load market candles.');return}
+ if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'Run analysis to load market candles.');return}
  const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
  const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
  const H=mobile?310:356, X=3,R=W-(mobile?78:104),Y=13,B=H-61,V=H-24,T=H-6;
@@ -231,7 +229,7 @@ function draw(){
  }
  const ticks=mobile?2:4;
  for(let i=0;i<ticks;i++){
-   const ts=i===ticks-1?candleEnd:t(view[Math.floor(view.length*i/(ticks-1))].time);
+   const ts=i===ticks-1?(view.at(-1).forming?t(data.as_of):candleEnd):t(view[Math.floor(view.length*i/(ticks-1))].time);
    add('text',{x:X+(R-X)*i/(ticks-1),y:T,fill:'#adbbcc','font-size':11,'text-anchor':!i?'start':i===ticks-1?'end':'middle'},new Date(ts).toISOString().slice(5,16).replace('T',' '));
  }
  // Targets have their own lane. Price coordinates always stay on the true scale.
@@ -260,64 +258,28 @@ function draw(){
    add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
    add('text',{x:R+9,y:p.at+4,fill:p.color,'font-size':mobile?11:13,'font-weight':600},p.label);
  }
- text('chartSource',result.asset+'/USDT · '+$('tf').value.toUpperCase()+' · '+data.source);
+ text('chartSource',result.asset+'/USDT · '+$('tf').value.toUpperCase()+' · '+data.source+(latest&&view.at(-1).forming?' · forming':''));
  const stale=data.stale||Date.now()-t(data.last_closed_at)>7200000;
- text('chartNote',[stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):'',...outside].filter(Boolean).join(' · '));
+ text('chartNote',[latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):'',...outside].filter(Boolean).join(' · '));
  for(const id of ['levelsToggle','targetsToggle','zonesToggle']){
     $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
  }
 }
-function rangeText(bounds){
- if(!bounds)return 'n/a';
- return percent(bounds[0],1)+(bounds[0]===bounds[1]?'':'–'+percent(bounds[1],1));
-}
-function renderCurve(r){
- const rows=r.drawdown_curve, risk=r.path_risk, box=$('curve');
- box.replaceChildren();$('curvePanel').hidden=!rows?.length||!risk;text('signalNote','');
- if(!rows?.length||!risk)return;
- const ref=rows.find(p=>p.threshold_pct===risk.threshold_price_pct);
- if(ref)text('signalNote','Target before '+percent(ref.threshold_pct)+' adverse move · LONG '+rangeText(ref.long?.first_pct)+' · SHORT '+rangeText(ref.short?.first_pct));
- let tbl=document.createElement('table');tbl.className='matrix';
- function line(arr,header=false,active=false){
-  const tr=document.createElement('tr');if(active)tr.className='ref';
-  for(const value of arr){const td=document.createElement(header?'th':'td');td.textContent=value;tr.append(td)}tbl.append(tr)
- }
- line(['Move','LONG first','SHORT first'],true);
- for(const p of rows)line([percent(p.threshold_pct),rangeText(p.long?.first_pct),rangeText(p.short?.first_pct)],false,p===ref);
- box.append(tbl);
- note(box,'Share of all '+risk.analog_count+' analogs reaching the target before each adverse move. Ranges reflect unknown paths or intrabar order.');
- for(const side of ['long','short']){
-  const value=ref?.[side];if(!value)continue;
-  const [a,b]=value.after_count;
-  row(box,side.toUpperCase()+' · target after adverse move',value.hits?(a===b?a:a+'–'+b)+' of '+value.hits+' hits':'No hits');
- }
- const val=r.validation_curve;
- if(val){
-  note(box,'Separate validation sample · '+val.windows+' non-overlapping windows · all market conditions. Descriptive comparison only.');
-  tbl=document.createElement('table');tbl.className='matrix';
-  line(['Move','LONG first','SHORT first'],true);
-  for(const p of val.curve.thresholds){
-    const bounds=side=>{const b=p.sides[side].target_first;return b?rangeText([b.lower_pct,b.upper_pct]):'n/a'};
-    line([percent(Number(p.threshold_price_pct)),bounds('long'),bounds('short')],false,Number(p.threshold_price_pct)===risk.threshold_price_pct);
-  }
-  box.append(tbl)
- }
-}
-function clearScreen(){
+function clearScreen(){clearInterval(timer);
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
- q('.tile').forEach(el=>el.hidden=true);$('curvePanel').hidden=true;text('signalNote','');
- $('timePanel').hidden=true;$('speedPanel').hidden=true;$('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
+ q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
+ $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
  $('tf').disabled=true;$('tf').value='1h';
- result=null; text('pair',asset+'/USDT · Binance spot');text('priceLabel',asset+' Price');
+ result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
  text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
- text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Historical frequencies are not trading probabilities.');
+ text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose an asset to see its 6h outlook.');
  text('warning','');for(const id of ['evidence','levelDetails','marketDetails','news'])text(id,'No result yet.');preparePan();
 }
 function render(r){
  if(r.dashboard_version!=='4.6')throw Error('inactive');
  result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
- text('pair',asset+'/USDT · Binance spot');text('priceLabel',asset+' Price');
+ text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  if(!Number.isFinite(r.price))text('pair',asset+'/USDT · spot ticker unavailable');
  text('price',Number.isFinite(r.price)?'$'+fmt(r.price):'—');text('priceTile',Number.isFinite(r.price)?'$'+fmt(r.price):'—');
  text('change',Number.isFinite(r.change_pct)?signed(r.change_pct)+' / 24h':'Market snapshot');text('snapshotAt',stamp(r.ticker_time||r.completed_at));
@@ -326,128 +288,96 @@ function render(r){
  $('tf').options[1].disabled=!frames['4h']?.length;
  if(!frames[$('tf').value]?.length)$('tf').value='1h';
  $('levelsToggle').parentElement.hidden=!r.author_levels?.levels?.length;
- renderCurve(r);
- const speedBox=$('speedDetails');speedBox.replaceChildren();
- $('speedPanel').hidden=!r.target_speed;
- if(r.target_speed){
-   note(speedBox,'First touch of ±'+percent(r.target_speed.target)+' from the next perpetual open. Cumulative frequencies, before costs and without stops.');
-   for(const key of ['analogs','history']){
-     const data=r.target_speed[key];
-     if(!data)continue;
-     note(speedBox,(key==='analogs'?'Current analogs':'Validation history')+' · '+data.windows+' windows');
-     const table=document.createElement('table');table.className='matrix';
-     function cells(values,header=false){
-       const tr=document.createElement('tr');
-       for(const value of values){const td=document.createElement(header?'th':'td');td.textContent=value;tr.append(td)}
-       table.append(tr);
-     }
-     cells(['By','LONG','SHORT'],true);
-     for(const [hour,item] of Object.entries(data.horizons)){
-       cells([hour+'H',percent(item.long.frequency_pct,1),percent(item.short.frequency_pct,1)]);
-     }
-     speedBox.append(table);
-   }
-   note(speedBox,'A touch by 2H also counts at 4H, 6H and 12H. Outcomes can overlap. The main cards still use 6H.');
- }
- const timeBox=$('timeDetails');timeBox.replaceChildren();
- let groups=0;
- for(const [key,g] of Object.entries(r.session_study||{})){
-   const x=g.stats;if(!x?.windows)continue;
-   const name=key==='hour_utc'?g.label+':00 UTC':(g.label==='outside'?'Outside sessions':g.label.replaceAll('_',' ').replaceAll('+',' + '));
-   row(timeBox,name+' · '+x.windows,'LONG '+percent(100*x.long.hits/x.windows,1)+' / SHORT '+percent(100*x.short.hits/x.windows,1));groups++;
- }
- $('timePanel').hidden=!groups;
- if(groups)note(timeBox,'6H target hits in similar time slots. Groups overlap.');
- const ctx=r.market_context||{},details=$('contextDetails');details.replaceChildren();
+ const f=r.perspective,ctx=r.market_context||{},tiles=r.market_tiles||{},n=f?.samples||0;
+ const details=$('contextDetails'),e=$('evidence'),m=$('marketDetails'),news=$('news'),levels=$('levelDetails');
+ for(const box of [details,e,m,news,levels])box.replaceChildren();
+ text('pair',asset+'/USDT · '+(f?'Binance perpetual':'Spot snapshot'));
+ text('snapshotAt',f?new Date(f.stamp).toISOString().slice(5,19).replace('T',' ')+' UTC':stamp(r.ticker_time));
+ text('priceLabel','15m move');text('priceTile',signed(f?.move15));
+ text('signalNote','');text('contextLine','');
  $('targetsToggle').parentElement.hidden=!ctx.targets;
  $('zonesToggle').parentElement.hidden=!ctx.zones?.length;
- $('contextPanel').hidden=!ctx.flow_end;
- const d=ctx.divergence||{};
- const labels={aligned:'Both flows agree',spot_against:'Spot flow opposes price',perp_against:'Perp flow opposes price',both_against:'Both flows oppose price',zero_component:'Flat price or zero flow'};
- const verdict=labels[d.state];
- const inPath=Object.entries(ctx.obstacles||{}).filter(([,v])=>v.length).map(([side,v])=>side.toUpperCase()+' · '+v.join(', '));
- const summary=verdict?['6H perp '+(d.price>0?'↑':d.price<0?'↓':'→'),verdict]:[];
- if(Number.isFinite(ctx.oi_change_6h_pct))summary.push('OI 6H '+signed(ctx.oi_change_6h_pct));
- if(inPath.length)summary.push('On path: '+inPath.join(' / '));
- const regimes={up:'Uptrend',down:'Downtrend',range:'Range',high_volatility:'High volatility',impulse_up:'Up impulse',impulse_down:'Down impulse'};
- if(r.regimes?.length)summary.unshift(...r.regimes.map(k=>regimes[k]));
- text('contextLine',summary.join(' · '));
- if(ctx.flow_end){
-   note(details,verdict?'6H perpetual close vs. aggressive trade imbalance in USDT. OI measures exposure, not direction.':'No complete price and flow comparison for this snapshot.');
-   if(Number.isFinite(ctx.flows?.futures?.close_return_pct))row(details,'Perp close to close · 6H',signed(ctx.flows.futures.close_return_pct));
+ for(const side of ['long','short']){
+   const v=f?.[side];
+   text(side+'Value',n?percent(v.pct,1):'N/A');
+   text(side+'Hint',ctx.targets?'$'+fmt(+ctx.targets[side]):'Unavailable');
+   $(side+'Card').disabled=!n;
  }
- if(ctx.targets)row(details,'Gross ROI · '+fmt(ctx.targets.leverage,1)+'×',fmt(ctx.targets.roi_pct,1)+'%');
- if(ctx.reference)row(details,'Reference · '+ctx.basis,fmt(ctx.reference));
- if(ctx.targets)note(details,'Illustrative prices from this snapshot. Historical tests use the next perpetual bar open. Execution costs excluded.');
- for(const z of ctx.zones||[])row(details,'Conditional '+z.role+' · '+z.touches+' pivot(s)',fmt(z.low)+' – '+fmt(z.high));
- for(const [side,v] of Object.entries(ctx.obstacles||{}))row(details,side.toUpperCase()+' · levels on path',v.join(', ')||'None identified');
- for(const [k,v] of Object.entries(ctx.flows||{})){
-   if(Number.isFinite(v.quote_delta))row(details,k+' ΔCVD · 6H USDT',fmt(v.quote_delta)+' · '+signed(v.quote_imbalance_pct));
-   row(details,k+' CVD · 6H',fmt(v.cvd_base)+' '+asset);
-   row(details,k+' flow / volume',signed(v.imbalance_pct));
-   row(details,k+' price change',signed(v.change_pct));
+ const warnings=[];
+ if(!f)warnings.push('Request-time futures data unavailable. Context only.');
+ if(f?.minute_proxy)warnings.push('Using last minute close. No verified trade in this minute.');
+ if(f?.delayed&&!f.minute_proxy)warnings.push('Delayed reference price.');
+ if(r.partial_snapshot)warnings.push('Market sources incomplete.');
+ if(f&&!n)warnings.push('Not enough comparable periods yet.');
+ if(f) {
+    text('conclusion',n?'6h target touches · '+n+' matches · uncalibrated':'6h targets · ±1.09%');
+    if(n){
+       const a=f.long.direction,b=f.short.direction;
+       const conflict=(a-b)*(f.long.hits-f.short.hits)<0;
+       text('signalNote','6h close · ↑ '+percent(100*a/n,1)+'   ↓ '+percent(100*b/n,1)+(n>a+b?'   Flat '+percent(100*(n-a-b)/n,1):''));
+       if(conflict)warnings.push('Target touches and closing direction disagree.');
+       row(e,'Reference price','$'+fmt(r.price));
+       for(const side of ['long','short']){
+          const v=f[side],tag=side.toUpperCase();
+          row(e,tag+' · touched by 2h / 6h',v.by2+' / '+v.hits+' of '+n);
+          row(e,tag+' · hit first',v.first+' of '+n);
+          if(Number.isFinite(v.median_adverse))row(e,tag+' · median pullback before hit',percent(v.median_adverse));
+          row(e,tag+' · unfiltered hit rate',percent(v.baseline_pct,1));
+       }
+       row(e,'Both targets / neither',f.both+' / '+f.neither);
+       if(f.ambiguous)row(e,'Order unclear',f.ambiguous);
+       note(e,'Similar minutes in the last '+Math.round(f.days)+' days. Both targets can be hit. Pullbacks exclude the hit minute. Costs excluded.');
+       note(e,'Matched on price, range and futures flow'+(f.spot_used?', spot flow':'')+(f.oi_used?', open interest':'')+'. Levels and news are context only.');
+    }
+    const obstacles=[];
+    for(const [side,v] of Object.entries(ctx.obstacles||{})){
+       if(v.length)obstacles.push(side.toUpperCase()+' · '+v.join(', '));
+    }
+    text('contextLine',obstacles.join('   /   '));
+    for(const [label,value] of [['Price · 1h',f.move60],['Spot taker imbalance · 15m',f.spot15],['Perp taker imbalance · 15m',f.flow15],['Open interest · 1h',f.oi1]]){
+       if(Number.isFinite(value))row(details,label,signed(value));
+    }
  }
- if(ctx.flow_end)row(details,'Flow window ends',stamp(ctx.flow_end));
- $('contextPanel').hidden=!(ctx.flow_end||ctx.targets||ctx.zones?.length);
- if(ctx.zones?.length)note(details,'R = resistance · S = support. Levels and flows do not change the historical rates.');
- const a=r.research||{},good=a.status==='computed',tiles=r.market_tiles||{};
- for(const side of ['long','short']){const v=good?a.sides?.[side]?.frequency_pct:null;text(side+'Value',percent(v,1));text(side+'Hint',good?'Historical hit rate':'Not calculated')}
- let n=r.requested_sections,available=r.available_sections,coverage=Number.isFinite(n)&&n>0&&Number.isFinite(available)&&available>=0&&available<=n?available/n*100:null;
- if(r.data_quality)coverage=r.data_quality.source_pct;
- text('coverage',percent(coverage,0));$('coverage').className=coverage!==null&&coverage<30?'bad':'';
- text('coverageMeta',coverage===null?'':available+'/'+n+' sections');
- text('targetTile',percent(tiles.target_roi?.value,1));text('targetMeta',tiles.target_roi?fmt(tiles.target_roi.leverage,0)+'× · gross target':'Not calculated');
- text('dxy',fmt(tiles.dxy?.value));text('dxyMeta',tiles.dxy?tiles.dxy.observed_at+(tiles.dxy.stale?' · stale':' · daily'):'Daily data unavailable');
- text('oi',signed(tiles.oi_24h?.value));text('funding',signed(tiles.funding?.value,4));
- for(const [id,value] of Object.entries({priceTile:r.price,targetTile:tiles.target_roi?.value,coverage,dxy:tiles.dxy?.value,oi:tiles.oi_24h?.value,funding:tiles.funding?.value}))$(id).closest('.tile').hidden=!Number.isFinite(value);
- text('conclusion',good?a.analog_count+' similar periods · '+a.target.horizon_bars+'h · historical only':'No validated directional score.');
- const issues=r.data_quality?.issues||[];
- const warn=[];
- 
- if(issues.includes('inconsistent_counts')||issues.includes('quality_unavailable'))warn.push('Source counts unverified.');
- if(issues.includes('clock_order')||issues.includes('missing_timestamp'))warn.push('Check snapshot timestamps.');
- if(issues.includes('ticker_time')&&t(r.ticker_time)>t(r.completed_at))warn.push('Ticker time ahead of snapshot.');
- if(issues.some(x=>x.endsWith('_age')))warn.push('Some sources may be stale.');
- if(coverage!==null&&coverage<30)warn.push('Less than 30% of source sections available — insufficient source data.');if(a.feature_status==='stale_candles'||r.candle_chart?.stale||Date.now()-t(r.candle_chart?.last_closed_at)>7200000)warn.push('Candle data stale.');if(r.ticker_time&&Date.now()-t(r.ticker_time)>600000)warn.push('Ticker older than 10 minutes.');if(tiles.dxy?.stale)warn.push('DXY may be stale.');if(!good)warn.push('Historical comparison unavailable.');text('warning',warn.join(' '));
- const evidence=$('evidence');evidence.replaceChildren();
- $('evidencePanel').hidden=$('detailsBtn').hidden=!good;
- if(good){
-   const n=a.analog_count;
-   note(evidence,n+' similar periods · ±'+percent(a.target.target_price_pct)+' in '+a.target.horizon_bars+'H. Both targets can be reached.');
-   for(const side of ['long','short']){
-     const x=a.sides[side],v=r.synthesis?.sides[side],tag=side.toUpperCase();
-     row(evidence,tag+' · hits',x.hits+' / '+n+' · '+percent(x.frequency_pct,1));
-     if(v?.by_2h!=null)row(evidence,tag+' · within 2H',v.by_2h+' / '+n);
-     const b=r.path_risk?.sides[side]?.target_before_adverse;
-     if(b)row(evidence,tag+' · before '+percent(r.path_risk.threshold_price_pct)+' adverse move',(b.lower_count===b.upper_count?b.lower_count:b.lower_count+'–'+b.upper_count)+' / '+n);
-     if(Number.isFinite(x.baseline_pct))row(evidence,tag+' · full training history',percent(x.baseline_pct,1));
-   }
-   row(evidence,'Both targets / neither',a.joint_target_counts.both+' / '+a.joint_target_counts.neither);
-   if(r.synthesis){
-     note(evidence,'All validation periods · first half → second half ('+r.synthesis.validation_windows+' total).');
-     for(const side of ['long','short'])row(evidence,side.toUpperCase(),r.synthesis.sides[side].validation_halves_pct.map(x=>percent(x,1)).join(' → '));
-   }
-   note(evidence,'Historical touches exclude costs. Ranges indicate uncertain order or missing data.');
- }
- const levels=$('levelDetails');levels.replaceChildren();
+ else text('conclusion','Futures estimate unavailable');
+ $('evidencePanel').hidden=$('detailsBtn').hidden=!n;
+ for(const z of ctx.zones||[])row(details,z.role==='support'?'Support':'Resistance',fmt(z.low)+' – '+fmt(z.high));
+ for(const [k,v] of Object.entries(ctx.flows||{}))if(Number.isFinite(v.quote_delta))row(details,(k==='spot'?'Spot':'Perp')+' CVD · 6h closed',fmt(v.quote_delta,0)+' USDT');
+ $('contextPanel').hidden=!details.children.length;
  const lines=r.author_levels?.levels||[];$('levelsPanel').hidden=!lines.length;
- for(const l of lines)row(levels,(l.review_status==='approved'?'Reviewed':'Unverified')+' · '+l.role,fmt(l.points.at(-1).low)+' '+l.currency+' · '+(l.venue||'Unknown venue')+' · '+stamp(l.published_at).slice(0,10));
- if(lines.length)note(levels,'Archive references can be from a different contract. H? means unverified.');
- const m=$('marketDetails');m.replaceChildren();let count=0;
- for(const [k,v] of Object.entries(r.metrics||{}))if(Number.isFinite(v)){row(m,k.replaceAll('_',' ').toUpperCase(),fmt(v,4));count++}
- for(const [k,v] of Object.entries(r.data_quality?.missing||{}))if(v>0){row(m,k.replaceAll('_',' '),v+' unavailable');count++}
- m.parentElement.hidden=!count;
- const news=$('news');news.replaceChildren();news.parentElement.hidden=!r.headlines?.length;
- for(const h of r.headlines||[])note(news,h.title+' · '+h.source+' · '+(h.published||''));
+ for(const l of lines)row(levels,(l.review_status==='approved'?'Reviewed':'Unverified')+' · '+String(l.role).replaceAll('_',' '),fmt(l.points.at(-1).low)+' · '+stamp(l.published_at).slice(0,10));
+ if(lines.length)note(levels,'Historical levels may refer to other contracts.');
+ const old=r.research;
+ m.parentElement.hidden=old?.status!=='computed';
+ if(old?.status==='computed'){
+   row(m,'Previous hourly close · LONG / SHORT',percent(old.sides.long.frequency_pct,1)+' / '+percent(old.sides.short.frequency_pct,1));
+   note(m,'Separate hourly sample. Excluded from the current estimate.');
+ }
+ news.parentElement.hidden=!r.headlines?.length;
+ for(const h of r.headlines||[])note(news,h.title+' · '+h.source+' · '+stamp(h.published).slice(0,10));
+ const coverage=r.partial_snapshot?null:r.data_quality?.source_pct??(r.requested_sections?100*r.available_sections/r.requested_sections:null);
+ text('coverage',percent(coverage,0));text('coverageMeta','');$('coverage').className=Number.isFinite(coverage)&&coverage<30?'bad':'';
+ if(Number.isFinite(coverage)&&coverage<30)warnings.push('Low source coverage.');
+ if(r.data_quality?.issues?.some(x=>x.endsWith('_age')||['clock_order','missing_timestamp','ticker_time','quality_unavailable','inconsistent_counts'].includes(x)))warnings.push('Some source data may be delayed or incomplete.');
+ text('targetTile',percent(tiles.target_roi?.value,1));text('targetMeta','10× · gross');
+ const dx=tiles.dxy;
+ text('dxy',fmt(dx?.value));
+ text('dxyMeta',!dx?'':dx.intraday?(dx.stale?'Delayed · ':'5m · ')+stamp(dx.observed_at).slice(5):'Last daily · '+dx.observed_at);
+ $('dxyMeta').className=dx?.stale?'bad':'';
+ text('oi',signed(tiles.oi_24h?.value));text('funding',signed(tiles.funding?.value,4));
+ for(const [id,value] of Object.entries({priceTile:f?.move15,targetTile:tiles.target_roi?.value,coverage,dxy:dx?.value,oi:tiles.oi_24h?.value,funding:tiles.funding?.value}))$(id).closest('.tile').hidden=!Number.isFinite(value);
+ clearInterval(timer);
+ const refreshAge=()=>text('warning',[...warnings,...(Date.now()-r.request_ms>120000?['Snapshot over 2 minutes old. Run again.']:[])].join(' '));
+ refreshAge();timer=setInterval(refreshAge,10000);
  preparePan();
 }
 function setBusy(v){busy=v;$('run').disabled=v;$('spinner').hidden=!v;$('play').toggleAttribute('hidden',v);$('progress').hidden=!v;text('runLabel',v?'Analyzing market…':'Run analysis');q('.asset').forEach(b=>b.disabled=v)}
 async function runAnalysis(event){
  event.preventDefault();if(busy)return;
- setBusy(true);text('status','Analyzing market data…');
+ setBusy(true);text('status','Matching market conditions…');
  $('progressBar').style.width='100%';
  try{
    const answer=await fetchResult(asset);
+   if(answer.status==='done'&&!answer.result?.request_ms)throw new PilotError('Update the desktop worker to 5.3.');
    if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
    render(answer.result);text('status','')
  }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}

@@ -32,6 +32,7 @@ def authenticated_id(raw,key):
 
 
 def dispatch(data):
+    received_ms=time.time_ns()//1000000
     config=os.getenv('FG_PILOT','').strip()
     if not re.fullmatch('[0-9]+:[a-f0-9]{64}',config):
         return 503,{'error':'FG_PILOT'}
@@ -57,7 +58,7 @@ def dispatch(data):
         return 200,{'guest':redis('GET',prefix+'guest')}
     if op=='check':
         redis('GET',prefix+'pending')
-        return 200,{'version':'5.1','access':True}
+        return 200,{'version':'5.1','access':True,'request_clock':True}
     if op=='take':
         raw=redis('GETDEL',prefix+'pending')
         job=json.loads(raw) if isinstance(raw,str) else raw
@@ -67,7 +68,7 @@ def dispatch(data):
     if op=='run':
         asset=data.get('asset')
         if asset not in ('BTC','ETH'):return 400,{}
-        job={'id':secrets.token_hex(16),'asset':asset}
+        job={'id':secrets.token_hex(16),'asset':asset,'cut':received_ms}
         if not redis('SET',prefix+'pending',json.dumps(dict(job,account=account)),'EX',60,'NX'):
             return 409,{}
         return 200,job
