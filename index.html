@@ -75,14 +75,15 @@ html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repea
 @media(max-width:590px){#archiveMenu{flex:1;min-width:0;padding:0 2px}}
 #levelTags button{position:absolute;right:0;height:44px;min-height:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;font:600 11px/15px system-ui;padding:0 0 0 3px;white-space:nowrap;border:0;background:transparent;box-shadow:none}
 #levelTags small{font:500 11px/13px system-ui;color:#9acaff}
-#levelSheet{position:fixed;inset:auto 0 0;margin:0 auto;color:#e9f1fb;background:#101722;border:1px solid #304357;border-radius:18px 18px 0 0;width:min(100%,520px);max-width:100%;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
-#levelSheet::backdrop{background:#020610aa}
+#levelSheet{background:#101722;border:1px solid #304357;border-radius:12px;padding:8px 12px;margin:6px 0;color:#e9f1fb}
+#levelSheet .detail-row{flex-wrap:wrap}
+#levelSheet section{gap:6px}
 #levelSheet section{display:flex;align-items:center;justify-content:space-between}
 #sheetBody{max-height:65vh;overflow:auto;overscroll-behavior:contain;font-size:13px}
 #sheetBody p{color:#b6c5d6;line-height:1.45}
 #sheetBody button,#levelDetails button,#closeSheet{font-size:13px;min-height:44px;color:#a9d5ff}
 #sheetBody button,#levelDetails button{width:100%;margin-top:6px}
-body:has(dialog[open]){overflow:hidden}
+#sheetBody{max-height:min(46vh,340px)}
 </style>
 </head>
 <body>
@@ -102,11 +103,12 @@ body:has(dialog[open]){overflow:hidden}
 <symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
 </defs></svg>
 <main class="waiting" id="dashboard">
-<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.5</div></header>
+<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.5.1</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
 <div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="archiveMenu" hidden>Archive</button></div>
+<div hidden id="levelSheet" aria-labelledby="sheetTitle"><section><strong id="sheetTitle"></strong><button type="button" id="closeSheet">Close</button></section><div id="sheetBody"></div></div>
 <div class="chart-wrap"><svg id="chart" preserveAspectRatio="xMidYMid meet" viewBox="0 0 720 350" role="img" aria-label="Price candlesticks and volume"></svg><div id="levelTags"></div></div>
 <div id="targetLine" hidden><b id="longPrice" style="color:var(--green)"></b><span id="basis"></span><b id="shortPrice" style="color:var(--red)"></b></div><div class="chart-actions"><label for="zoom">Bars</label><select id="zoom"><option value="24">24</option><option value="40">40</option><option value="60" selected>60</option><option value="80">80</option><option value="120">120</option></select><label for="pan">History</label><input id="pan" type="range" min="0" max="0" value="0" aria-label="Scroll through historical candles"></div>
 <div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
@@ -131,7 +133,7 @@ body:has(dialog[open]){overflow:hidden}
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
-</main><dialog id="levelSheet" aria-labelledby="sheetTitle"><section><strong id="sheetTitle"></strong><button type="button" id="closeSheet">Close</button></section><div id="sheetBody"></div></dialog>
+</main>
 <script>
 window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
 </script>
@@ -193,26 +195,30 @@ function pickLevels(ref,zones,archive,pin){
  }
  const distance=c=>Math.max(0,c.lo-ref,ref-c.hi);
  return [true,false].map(up=>candidates.filter(c=>(c.price>=ref)===up)
-   .sort((a,b)=>Number(b.l===pin)-Number(a.l===pin)||distance(a)-distance(b)||Math.abs(a.price-ref)-Math.abs(b.price-ref))[0]).filter(Boolean);
+   .sort((a,b)=>Number(b.l===pin)-Number(a.l===pin)||Number(!!b.z)-Number(!!a.z)||distance(a)-distance(b)||Math.abs(a.price-ref)-Math.abs(b.price-ref))[0]).filter(Boolean);
 }
 const panel=$('levelSheet'),body=$('sheetBody');
 function action(parent,title,fn){
  const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;parent.append(b);return b
 }
 function sheet(title){
- text('sheetTitle',title);body.replaceChildren();if(!panel.open)panel.showModal();body.scrollTop=0
+ text('sheetTitle',title);body.replaceChildren();panel.hidden=false;body.scrollTop=0;
+ requestAnimationFrame(()=>{if(!panel.hidden)panel.scrollIntoView({block:'nearest'})})
 }
-$('closeSheet').onclick=()=>panel.close();
+$('closeSheet').onclick=()=>panel.hidden=true;
 function listLevels(box,lines){
  for(const l of [...lines].sort((a,b)=>t(b.published_at)-t(a.published_at))){
    action(box,(l.review_status==='approved'?'H ':'H? ')+fmt(midpoint(l))+' · '+stamp(l.published_at).slice(0,10)+'  ›',()=>inspectLevel({l,price:midpoint(l)}));
  }
 }
 function archiveMenu(){
- sheet('Author levels');
+ const lines=result?.author_levels?.levels||[];
+ if(!lines.length){panel.hidden=true;return}
+ if(lines.length===1){inspectLevel({l:lines[0],price:midpoint(lines[0])});return}
+ sheet('Author levels · '+lines.length);
  const toggle=$('levelsToggle');
- action(body,toggle.checked?'Hide author levels':'Show author levels',()=>{toggle.checked=!toggle.checked;pinned=null;draw();panel.close()});
- if(pinned)action(body,'Restore nearest levels',()=>{pinned=null;draw();panel.close()});
+ action(body,toggle.checked?'Hide author levels':'Show author levels',()=>{toggle.checked=!toggle.checked;pinned=null;draw();panel.hidden=true});
+ if(pinned)action(body,'Restore nearest levels',()=>{pinned=null;draw();panel.hidden=true});
  note(body,'H? means unverified. Select a level to see its history or fit it on the chart.');
  listLevels(body,result.author_levels.levels)
 }
@@ -223,7 +229,7 @@ function inspectLevel({l,z,price}){
  if(result.market_context?.reference)line('From reference',signed(100*(price/result.market_context.reference-1)));
  if(z){
   line('Calculated zone',fmt(z.low)+' – '+fmt(z.high));
-  line('Confirmed pivots',z.touches);line('Confirmed',stamp(z.confirmed));
+  line('Confirmed pivots',z.touches);line('Confirmed',stamp(z.confirmed));note(body,'Current level extended across the chart. Tests start after confirmation.');
  }
  if(z?.activity){
    line('Zone retests · after confirmation',z.activity.tests);
@@ -241,8 +247,9 @@ function inspectLevel({l,z,price}){
  line('Original role',String(l.role||'unknown').replaceAll('_',' '));
  line('Source',(['BingX','Bybit','Binance'].find(v=>v.toLowerCase()===l.venue?.toLowerCase())||'Archive')+' · '+l.original_currency);
  line('Published',stamp(l.published_at));
+ if(!l.forecasts?.length)note(body,'No linked forecast in this view.');
  action(body,pinned===l?'Restore nearest levels':'Fit this level on chart',()=>{
-   pinned=pinned===l?null:l;$('levelsToggle').checked=true;preparePan();panel.close();$('chartPanel').scrollIntoView({block:'nearest'})
+   pinned=pinned===l?null:l;$('levelsToggle').checked=true;preparePan();panel.hidden=true;$('chartPanel').scrollIntoView({block:'nearest'})
  });
  if(a){
    line('Closed 1H bars',a.hours);line('Counted from',stamp(a.since));
@@ -261,7 +268,11 @@ function inspectLevel({l,z,price}){
   note(body,'Forecasts in the same publication · original conditions may apply');
   for(const f of l.forecasts)line(stamp(l.published_at).slice(0,10),f.direction.toUpperCase()+' · '+(f.status==='approved'?'Reviewed':'Unverified'));
  }
- action(body,'All author levels',archiveMenu)
+ if(result.author_levels.levels.length>1)action(body,'All author levels',archiveMenu);
+ else {
+  const toggle=$('levelsToggle');
+  action(body,toggle.checked?'Hide author levels':'Show author levels',()=>{toggle.checked=!toggle.checked;pinned=null;draw();panel.hidden=true});
+ }
 }
 
 function preparePan(){const rows=result?.candle_chart?.timeframes?.[$('tf').value]||[];$('pan').max=Math.max(0,rows.length-Number($('zoom').value));$('pan').value=$('pan').max;$('pan').disabled=Number($('pan').max)===0;draw()}
@@ -296,6 +307,14 @@ function draw(){
  if(pinned&&archive.includes(pinned)){high=Math.max(high,pinned.points.at(-1).high);low=Math.min(low,pinned.points.at(-1).low)}
  text('archiveMenu',pinned&&latest?'Reset':$('levelsToggle').checked?'Archive':'Archive off');
  $('archiveMenu').onclick=pinned&&latest?()=>{pinned=null;draw()}:archiveMenu;
+ // Full-width references are projections of the current snapshot only.
+ const range=Math.max(high-low,high*.003);
+ for(const item of selected){
+    if(item.z || Math.max(item.lo-high,low-item.hi)<=range*.18){
+      high=Math.max(high,item.price,item.z?item.hi:item.price);
+      low=Math.min(low,item.price,item.z?item.lo:item.price);
+    }
+ }
  const pad=Math.max((high-low)*.08,high*.001);
  low=Math.max(0,low-pad);high+=pad;
  const y=p=>B-(p-low)/(high-low)*(B-Y), maxv=Math.max(...view.map(c=>c.volume),1);
@@ -319,15 +338,18 @@ function draw(){
    const color=z?(z.role==='support'?'#54d8a3':'#ff8091'):'#90caff';
    const name=z?(z.role==='support'?'S':'R'):(l.review_status==='approved'?'H':'H?');
    const secondary=l?(z?(l.review_status==='approved'?'H+ ':'H? '):'')+(l.activity?'×'+l.activity.tests:''):(z?.activity?'×'+z.activity.tests:'');
-   labels.push({yy:y(Math.min(high,Math.max(low,price))),label:(above?'↑ ':below?'↓ ':'')+name+' '+fmt(price,price>=100000?0:1),color,item,secondary});
+   labels.push({outside:above||below,yy:y(Math.min(high,Math.max(low,price))),label:(above?'↑ ':below?'↓ ':'')+name+' '+fmt(price,price>=100000?0:1),color,item,secondary});
    if(above||below)continue;
    if(z){
-     const left=Math.max(X,Math.min(R-8,x(t(z.confirmed))));
-     overlayGroup.append(svg('rect',{x:left,y:y(z.high),width:R-left,height:Math.max(1,y(z.low)-y(z.high)),fill:color,opacity:.16}));
+     const left=X;
+     overlayGroup.append(svg('rect',{x:left,y:y(z.high),width:R-left,height:Math.max(1,y(z.low)-y(z.high)),fill:color,opacity:.085}));
      mark(price,'',color,'9 5',left);
+   }else if(l.shape!=='trendline'){
+     if(l.shape==='zone')overlayGroup.append(svg('rect',{x:X,y:y(item.hi),width:R-X,height:Math.max(1,y(item.lo)-y(item.hi)),fill:color,opacity:.08}));
+     mark(price,'',color,l.review_status==='candidate'?'2 4':'8 5');
    }else{
      const arr=bracket(l.points);
-     if(l.shape==='zone')overlayGroup.append(svg('polygon',{points:arr.map(p=>p[0]+','+p[1]).concat([...arr].reverse().map(p=>p[0]+','+p[2])).join(' '),fill:color,'fill-opacity':.12}));
+
      overlayGroup.append(svg('polyline',{points:arr.map(p=>p[0]+','+(p[1]+p[2])/2).join(' '),stroke:color,fill:'none','stroke-width':1.5,'stroke-dasharray':l.review_status==='candidate'?'2 4':'8 5'}));
    }
  }
@@ -368,19 +390,27 @@ function draw(){
    if(labels.every(p=>Math.abs(p.at-yy)>24))add('text',{x:R+9,y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
  }
  for(const p of labels){
-   add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
+   if(!p.outside)add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
    const tag=action($('levelTags'),p.label,()=>inspectLevel(p.item));
    Object.assign(tag.style,{top:(p.at-22)+'px',width:(W-R-5)+'px',color:p.color});
    if(p.secondary){const second=document.createElement('small');second.textContent=p.secondary;tag.append(second)}
  }
  text('chartSource',result.asset+'/USDT · '+$('tf').value.toUpperCase()+' · '+data.source+(latest&&view.at(-1).forming?' · forming':''));
  const stale=data.stale||Date.now()-t(data.last_closed_at)>7200000;
- text('chartNote',[latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):''].filter(Boolean).join(' · '));
+ const notices=[];
+ if(latest&&ctx.reference&&$('zonesToggle').checked){
+   for(const role of ['support','resistance']){
+     if(!zones.some(z=>z.role===role))notices.push('No confirmed '+role);
+     else if(!selected.some(item=>item.z?.role===role))notices.push((role==='support'?'S':'R')+' replaced · tap Reset');
+   }
+ }
+ if(!latest)notices.push('Latest levels hidden');
+ text('chartNote',[...notices,latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):''].filter(Boolean).join(' · '));
  for(const id of ['targetsToggle','zonesToggle']){
     $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
  }
 }
-function clearScreen(){pinned=null;if(panel.open)panel.close();$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
+function clearScreen(){pinned=null;panel.hidden=true;$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
  $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
@@ -392,6 +422,7 @@ function clearScreen(){pinned=null;if(panel.open)panel.close();$('dashboard').cl
  text('warning','');for(const id of ['evidence','levelDetails','marketDetails','news'])text(id,'No result yet.');preparePan();
 }
 function render(r){
+ panel.hidden=true;
  if(r.dashboard_version!=='4.6')throw Error('inactive');
  $('dashboard').classList.remove('waiting');$('outlook').hidden=true;$('pairPanel').hidden=true;
  result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
