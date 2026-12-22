@@ -1,106 +1,135 @@
-"""Vercel Function. No files, bot token or history required."""
+"""Single Vercel Python endpoint. Deployment secrets are server-side only."""
+import os,sys,time,hmac,hashlib,json,re,secrets
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler
-import os,json,hashlib,hmac,re,time,secrets
-from urllib.parse import parse_qsl
 from urllib.request import Request,urlopen
+from types import SimpleNamespace
+from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'engine'))
+from access56 import authenticated_id,redis
+from compute56 import handle_message
+from store56 import run,CloudJournal,connect
 
-
-def redis(*command):
-    url=os.getenv('KV_REST_API_URL') or os.getenv('UPSTASH_REDIS_REST_URL')
-    token=os.getenv('KV_REST_API_TOKEN') or os.getenv('UPSTASH_REDIS_REST_TOKEN')
-    if not url or not url.startswith('https://') or not token:
-        raise RuntimeError('storage')
-    req=Request(url.rstrip('/')+'/',json.dumps(command).encode(),
-                {'Authorization':'Bearer '+token,'Content-Type':'application/json'})
-    with urlopen(req,timeout=6) as resp:
-        return json.load(resp)['result']
-
-
-def authenticated_id(raw,key):
-    try:
-        if not isinstance(raw,str) or not raw or len(raw)>8192:return False
-        fields=parse_qsl(raw,strict_parsing=True,keep_blank_values=True,max_num_fields=40)
-        data=dict(fields)
-        if len(data)!=len(fields):return False
-        sig=bytes.fromhex(data.pop('hash'))
-        body='\n'.join(k+'='+data[k] for k in sorted(data))
-        return (hmac.compare_digest(hmac.digest(bytes.fromhex(key),body.encode(),'sha256'),sig)
-            and -30<=time.time()-int(data['auth_date'])<3600
-            and str(json.loads(data['user'])['id']))
-    except (TypeError,ValueError,KeyError,RecursionError):
-        return False
-
-
-def dispatch(data):
-    received_ms=time.time_ns()//1000000
-    config=os.getenv('FG_PILOT','').strip()
-    if not re.fullmatch('[0-9]+:[a-f0-9]{64}',config):
-        return 503,{'error':'FG_PILOT'}
+def cfg():
+    token=os.environ['FG_BOT_TOKEN'].strip()
+    config=os.environ['FG_PILOT'].strip()
     owner,key=config.split(':')
-    prefix='fg51:'+hashlib.sha256(config.encode()).hexdigest()[:18]+':'
-    op=data.get('op')
-    worker=op in ('check','take','finish','guest','allow','revoke')
-    if worker:
-        expected=hmac.digest(bytes.fromhex(key),b'fg51-worker','sha256').hex()
-        if not secrets.compare_digest(expected.encode(),str(data.get('worker','')).encode()):
-            return 401,{}
-    else:
-        account=authenticated_id(data.get('auth'),key)
-        if not account or not re.fullmatch('[1-9][0-9]{0,15}',account):return 401,{}
-        if account!=owner and redis('GET',prefix+'guest')!=account:return 401,{}
-    if op in ('allow','revoke','guest'):
-        if op=='allow':
-            guest=str(data.get('account',''))
-            if guest==owner or not re.fullmatch('[1-9][0-9]{0,15}',guest):return 400,{}
-            redis('SET',prefix+'guest',guest)
-        elif op=='revoke':
-            redis('DEL',prefix+'guest')
-        return 200,{'guest':redis('GET',prefix+'guest')}
-    if op=='check':
-        redis('GET',prefix+'pending')
-        return 200,{'version':'5.1','access':True,'request_clock':True,'pilot':'5.5'}
-    if op=='take':
-        raw=redis('GETDEL',prefix+'pending')
-        job=json.loads(raw) if isinstance(raw,str) else raw
-        if job and job.get('account')!=owner and (not job.get('account') or redis('GET',prefix+'guest')!=job['account']):
-            job=None
-        return 200,{'job':job}
-    if op=='run':
-        asset=data.get('asset')
-        if asset not in ('BTC','ETH'):return 400,{}
-        job={'id':secrets.token_hex(16),'asset':asset,'cut':received_ms}
-        if not redis('SET',prefix+'pending',json.dumps(dict(job,account=account)),'EX',60,'NX'):
-            return 409,{}
-        return 200,job
-    uid=data.get('id')
-    if not isinstance(uid,str) or not re.fullmatch('[0-9a-f]{32}',uid):return 400,{}
-    if op=='finish':
-        account=str(data.get('account',''))
-        if not re.fullmatch('[1-9][0-9]{0,15}',account):return 400,{}
-        redis('SET',prefix+account+':'+uid,json.dumps(data['payload'],ensure_ascii=False,allow_nan=False),'EX',300)
-        return 200,{'ok':True}
-    if op=='result':
-        value=redis('GET',prefix+account+':'+uid)
-        return 200,{'payload':json.loads(value) if isinstance(value,str) else value}
-    return 400,{}
+    if not re.fullmatch('[1-9][0-9]{0,15}',owner) or not hmac.compare_digest(
+            key,hmac.digest(b'WebAppData',token.encode(),'sha256').hex()):
+        raise ValueError('Bot settings')
+    url=os.environ['FG_APP_URL'].strip().rstrip('/')
+    if not re.fullmatch('https://[A-Za-z0-9.-]+',url):raise ValueError('URL')
+    return token,owner,key,'fg51:'+hashlib.sha256(config.encode()).hexdigest()[:18]+':',url
 
+class Guests:
+    def __init__(self,prefix):self.name=prefix+'guest'
+    def call(self,op,**kw):
+        if op=='allow':redis('SET',self.name,kw['account'])
+        elif op=='revoke':redis('DEL',self.name)
+        return {'guest':str(redis('GET',self.name) or '')}
+
+def telegram(method,**kw):
+    req=Request('https://api.telegram.org/bot'+cfg()[0]+'/'+method,json.dumps(kw).encode(),
+                {'Content-Type':'application/json'})
+    with urlopen(req,timeout=9) as res:return json.load(res)['result']
+
+def settle():
+    try:CloudJournal().settle()
+    except Exception as exc:print('settlement',type(exc).__name__)
+
+def check_storage():
+    with connect() as c:
+        return c.execute("""SELECT has_table_privilege(current_user,'fg56_runs','INSERT')
+             AND has_table_privilege(current_user,'fg56_runs','UPDATE')
+             AND has_table_privilege(current_user,'fg56_runs','SELECT')
+             AND has_sequence_privilege(current_user,'fg56_runs_id_seq','USAGE')""").fetchone()[0]
+
+def dispatch(d,headers):
+    cut=time.time_ns()//1000000
+    token,owner,key,prefix,url=cfg()
+    guests=Guests(prefix)
+    secret=headers.get('X-Telegram-Bot-Api-Secret-Token','')
+    if secret:
+        if not hmac.compare_digest(secret,hmac.digest(token.encode(),b'fg56-hook','sha256').hex()):
+            return 403,{}
+        uid=d.get('update_id')
+        if type(uid)!=int:return 400,{}
+        name=prefix+'update:'+str(uid)
+        if redis('SET',name,'1','NX','EX',86400):
+            try:
+                handle_message(telegram,SimpleNamespace(forward=CloudJournal()),int(owner),url,d.get('message') or {},guests)
+            except Exception:
+                redis('DEL',name)
+                raise
+        return 200,{'ok':True}
+    asset=d.get('asset')
+    if asset not in ('BTC','ETH'):return 400,{}
+    op=d.get('op')
+    probe=op=='probe'
+    if probe:
+        stamp=d.get('stamp')
+        if type(stamp)!=int or abs(time.time()-stamp)>90:return 403,{}
+        signed=f'{url}|{asset}|{stamp}'
+        if not hmac.compare_digest(str(d.get('signature','')),hmac.digest(token.encode(),signed.encode(),'sha256').hex()):
+            return 403,{}
+        account=owner
+    else:
+        if op!='run' or d.get('version')!='5.6':return 400,{}
+        account=authenticated_id(d.get('auth'),key)
+        if not account or not re.fullmatch('[1-9][0-9]{0,15}',account):return 401,{}
+        if account!=owner and guests.call('guest')['guest']!=account:return 401,{}
+    lock=prefix+'busy56:'+account
+    nonce=secrets.token_hex(12)
+    if not redis('SET',lock,nonce,'NX','EX',320):return 409,{}
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            if account==owner and not probe:pool.submit(settle)
+            result=run(asset,cut,account==owner and not probe)
+        r=result.get('result') or {}
+        f=r.get('perspective') or {}
+        if probe:
+            storage_ok=check_storage()
+            cron_ok=len(os.getenv('CRON_SECRET',''))>=16
+            ok=bool(storage_ok and cron_ok and f.get('samples') and not f.get('minute_proxy',True) and not f.get('delayed',True)
+                    and r.get('available_sections') and r.get('asset')==asset and r.get('pilot')=='5.6')
+            return 200,dict(ready=ok,storage=storage_ok,cron=cron_ok,asset=asset,matches=f.get('samples',0),
+                quote=bool(f) and not f.get('minute_proxy'),sections=r.get('available_sections',0),
+                levels=len(r.get('author_levels',{}).get('levels',[])),
+                hourly=r.get('research',{}).get('status'),elapsed_s=round(time.time()-cut/1000,1),
+                proof=hmac.digest(token.encode(),('ready|'+signed+'|'+str(ok)).encode(),'sha256').hex())
+        if account!=owner and guests.call('guest')['guest']!=account:return 401,{}
+        if not f:return 502,{}
+        return 200,result
+    finally:
+        try:redis('EVAL',"if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0",1,lock,nonce)
+        except Exception:print('Lock release deferred')
 
 class handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
-    def do_POST(self):
-        try:
-            n=int(self.headers.get('Content-Length','0'))
-            if n<=0 or n>900000 or self.headers.get_content_type()!='application/json':
-                code,obj=400,{}
-            else:
-                d=json.loads(self.rfile.read(n))
-                code,obj=dispatch(d) if isinstance(d,dict) else (400,{})
-        except Exception:
-            code,obj=503,{'error':'storage_or_request'}
-        body=json.dumps(obj,ensure_ascii=False).encode()
+    def reply(self,code,obj):
+        raw=json.dumps(obj,allow_nan=False,ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header('Content-Type','application/json; charset=utf-8')
         self.send_header('Cache-Control','private, no-store')
-        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Content-Length',str(len(raw)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(raw)
+    def do_GET(self):
+        key=os.getenv('CRON_SECRET','')
+        if len(key)<16 or not hmac.compare_digest(self.headers.get('Authorization',''),'Bearer '+key):
+            return self.reply(401,{})
+        try:
+            CloudJournal().settle()
+            self.reply(200,{'ok':True})
+        except Exception:self.reply(503,{})
+    def do_POST(self):
+        try:
+            n=int(self.headers.get('Content-Length','0'))
+            if not 0<n<=1000000 or self.headers.get_content_type()!='application/json':
+                return self.reply(400,{})
+            d=json.loads(self.rfile.read(n))
+            code,obj=dispatch(d,self.headers) if isinstance(d,dict) else (400,{})
+        except Exception as exc:
+            print('Cloud request failed',type(exc).__name__)
+            code,obj=503,{}
+        self.reply(code,obj)

@@ -1,1 +1,7 @@
-{"headers":[{"source":"/(.*)","headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"Cache-Control","value":"no-store"}]}]}
+{
+  "framework": null,
+  "regions": ["fra1"],
+  "outputDirectory": "public",
+  "functions": {"api/pilot.py": {"maxDuration": 300, "includeFiles": "engine/**"}},
+  "crons": [{"path": "/api/pilot", "schedule": "15 3 * * *"}]
+}

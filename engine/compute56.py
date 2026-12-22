@@ -1,0 +1,114 @@
+import time,json,re
+import perspective55 as live
+def legacy(app,asset):
+    if asset not in ('BTC','ETH') or not app.start(asset):
+        return {'status':'error'}
+    while True:
+        info=json.loads(app.read())
+        if info['status']!='running':break
+        time.sleep(.5)
+    if info['status']!='done':return {'status':'error'}
+    result=info['result']
+    for key in ('diagnostics','chart','sections','validation_curve','warnings'):
+        result.pop(key,None)
+    return {'status':'done','result':result}
+
+
+def calculate(app,asset,cut):
+    if type(cut)!=int or asset not in ('BTC','ETH'):return {'status':'error'}
+    with live.ThreadPoolExecutor(max_workers=3) as pool:
+        market=pool.submit(live.load,asset,cut,root=app.dataset_root,retain=True)
+        peer=pool.submit(live.load,'ETH' if asset=='BTC' else 'BTC',cut,root=app.dataset_root,retain=True)
+        dollar=pool.submit(live.dxy,cut)
+        original=legacy(app,asset)
+        price,fx=live.safe(market),live.safe(dollar)
+        other=live.safe(peer)
+    if original['status']!='done':
+        if not price:return original
+        original={'status':'done','result':dict(asset=asset,dashboard_version='4.6',completed_at=live.iso(cut),
+            market_context={},available_sections=0,requested_sections=1,headlines=[],partial_snapshot=True)}
+    r=original['result']
+    try:live.combine(r,price,fx,cut,app.kb_db)
+    except Exception as exc:
+        print('5.6 projection:',type(exc).__name__,flush=True)
+        return {'status':'error'}
+    live.assess(r,price,other)
+    if price and len(price)>2:
+        try:
+            from levels55 import enrich, zone_activity
+            zone_activity(r["market_context"]["zones"],price[2][0],cut)
+            enrich(r["author_levels"]["levels"],price[2][0],cut,app.kb_db,owner=bool(getattr(app,"forward",None)))
+        except Exception as exc:
+            print("5.6 level history unavailable",type(exc).__name__,flush=True)
+    if getattr(app,'forward',None):
+        app.forward.record(r)
+    if r.get('perspective'):
+        stats=r['perspective']
+        print(asset,'· 5.6 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        stats.pop('starts',None)
+    return original
+
+
+def journal_summary(report):
+    states=report['states']
+    lines=['Verification since 5.3 · 6H · ±1.09%',
+           f"Pending {states.get('pending',0)} · Checked {states.get('done',0)}",
+           f"Awaiting retry {report['retries']} · Duplicates {report['duplicate_minutes']}"]
+    for label in ('running','unscored','interrupted','failed'):
+        if states.get(label):lines.append(f"{label.title()} {states[label]}")
+    for asset,groups in sorted(report['groups'].items()):
+        g=groups['all']
+        lines.append(f"\n{asset} · {g['n']} distinct requests")
+        for name,a,b in [('Direction at 6H','correct','direction_trials'),
+                         ('Close lean vs first hit','first_correct','first_trials')]:
+            n=g[b]
+            lines.append(f"{name} · {g[a]}/{n} ({100*g[a]/n:.1f}%)" if n else name+' · No eligible cases')
+        lines.append(f"Both hit {g['both']} · Neither hit {g['neither']} · Order unclear {g['ambiguous']}")
+        for name,bucket in report.get('checks54',{}).get(asset,{}).items():
+            close=f"{bucket['close']}/{bucket['close_n']}" if bucket['close_n'] else 'n/a'
+            first=f"{bucket['first']}/{bucket['first_n']}" if bucket['first_n'] else 'n/a'
+            lines.append(f"5.6 {name} · close {close} · first hit {first}")
+    lines.append('\nBinance perpetual · Request-time reference. Windows may overlap. '
+                 'Ties and flat closes are excluded from direction. First target requires a leading side and a clear first hit. These figures do not measure profit.')
+    return '\n'.join(lines)
+
+
+def handle_message(api,app,owner,url,m,bridge=None):
+    c=m.get('chat',{})
+    uid=c.get('id')
+    if c.get('type')!='private' or not uid or uid!=m.get('from',{}).get('id'):
+        return
+    if not -30<=time.time()-m.get('date',0)<180:return
+    command=(m.get('text') or '').strip().split(maxsplit=1)
+    if not command:return
+    cmd=command[0]
+    def reply(text):
+        api('sendMessage',chat_id=uid,text=text)
+    if cmd=='/id':
+        return reply(f'Your Telegram ID: {uid}')
+    if cmd not in ('/start','/journal','/allow','/guest','/revoke'):return
+    try:
+        if uid!=owner:
+            if cmd!='/start' or not bridge or bridge.call('guest').get('guest')!=str(uid):
+                return reply(f'Fear & Greed is in private testing. Your Telegram ID: {uid}')
+        elif cmd in ('/allow','/guest','/revoke'):
+            params={}
+            if cmd=='/allow':
+                if len(command)!=2 or not re.fullmatch('[1-9][0-9]{0,15}',command[1]) or command[1]==str(owner):
+                    return reply('Use /allow followed by the other account’s numeric Telegram ID.')
+                params['account']=command[1]
+            guest=bridge.call(cmd[1:],**params).get('guest')
+            return reply(f'Active guest: {guest}. Send /start from that account.' if guest else 'No guest has access.')
+    except Exception:
+        return reply('Unable to verify access. Please retry.')
+    if cmd=='/journal':
+        try:
+            message=journal_summary(app.forward.report()) if hasattr(app,'forward') else journal_summary(app.journal.report())
+        except Exception:
+            message='Journal temporarily unavailable. Please try again.'
+        api('sendMessage',chat_id=owner,text=message)
+    else:
+        api('sendMessage',chat_id=uid,text='Fear & Greed · Personal Market Intelligence',
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56'}}]]})
+
+
