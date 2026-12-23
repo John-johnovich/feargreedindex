@@ -84,6 +84,18 @@ html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repea
 #sheetBody button,#levelDetails button,#closeSheet{font-size:13px;min-height:44px;color:#a9d5ff}
 #sheetBody button,#levelDetails button{width:100%;margin-top:6px}
 #sheetBody{max-height:min(46vh,340px)}
+#outlook:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:5px 0;font-size:11px;color:#abb5c4;font-weight:400}
+#outlook span+span{border-left:1px solid #303845}#outlook b{display:block;font-size:14px;font-weight:650;margin-top:2px}
+#signalNote{font-size:13px}
+#trade57{position:fixed;inset:auto 0 0;margin:0 auto;border:1px solid #384252;border-radius:20px 20px 0 0;background:#101620;color:#f1f5f9;width:min(100%,520px);max-width:100%;padding:0;max-height:88vh;max-height:88dvh;overflow:hidden}
+#trade57[open]{display:flex;flex-direction:column}#trade57::backdrop{background:#030710ad}
+body:has(#trade57[open]){overflow:hidden}
+#grip57{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px;touch-action:none;border-bottom:1px solid #303845}
+#grip57:before{content:"";position:absolute;top:7px;left:calc(50% - 19px);width:38px;height:4px;background:#526073;border-radius:3px}
+#close57{min-height:44px;padding:0 8px;border:none;background:transparent;color:#f2c56b}
+#body57{padding:6px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;font-size:14px}
+#body57 strong{display:block;margin:14px 0 6px}#body57 p{line-height:1.45;color:#c2cbd9;margin:4px 0}#body57 p:last-child{font-size:12px;color:#a8b3c0;margin-top:16px}
+#body57 .detail-row{flex-wrap:wrap;font-size:14px}
 </style>
 </head>
 <body>
@@ -133,7 +145,7 @@ html{background:#090c12}body{min-height:100vh;min-height:100dvh;background-repea
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
-</main>
+</main><dialog id="trade57" aria-labelledby="title57"><div id="grip57"><strong id="title57"></strong><button type="button" id="close57">Close</button></div><div id="body57"></div></dialog>
 <script>
 window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
 </script>
@@ -169,7 +181,67 @@ function add(tag,attr,label){const n=svg(tag,attr,label);$('chart').append(n);re
 function row(parent,label,value){const div=document.createElement('div'),s=document.createElement('span'),b=document.createElement('b');div.className='detail-row';s.textContent=label;b.textContent=value;div.append(s,b);parent.append(div)}
 function note(parent,value){const p=document.createElement('p');p.textContent=value;parent.append(p)}
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
-$('longCard').onclick=()=>showDetails('evidencePanel');$('shortCard').onclick=()=>showDetails('evidencePanel');$('detailsBtn').onclick=()=>showDetails('evidencePanel');
+// Keep the 5.6 request contract and the local launcher's badge prefix.
+const badge=document.querySelector('.topbadge');
+badge.textContent=badge.textContent.replace('5.6','5.7');
+const trade=$('trade57'), grip=$('grip57');
+const money=x=>'$'+fmt(Number(x));
+const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
+function summary57(r){
+ const o=r.outlook57,box=$('outlook'),d=o.direction,v=o.sides[d];
+ const stale=Date.now()-r.request_ms>120000;
+ box.replaceChildren();
+ const values=[['6h direction',o.weak?'Split':d.toUpperCase()],['Entry',o.weak?'—':v.entry],['Risk',o.weak?'—':v.risk]];
+ if(stale)values.splice(0,3,['Snapshot','Expired'],['Entry','—'],['Risk','—']);
+ for(const [label,value] of values){
+   const cell=document.createElement('span'),b=document.createElement('b');
+   cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
+ }
+ box.hidden=false;
+ const hist=o.history.resistance||o.history.support;
+ let line=o.weak?'6h closes are nearly even. Tap either side for its risks.':
+   (r.assessment.votes.conflict?'6h close and target signals disagree.':v.risks[0])||(hist?'Historical '+(o.history.resistance?'resistance ':'support ')+percent(hist.distance)+' away.':'Close, touches and first hit agree.');
+ text('signalNote',stale?'Run analysis for a fresh price.':line);
+ text('contextLine','');
+}
+function showTrade(side){
+ const r=result,o=r?.outlook57;
+ if(!o){if(r?.perspective?.samples)showDetails('evidencePanel');return}
+ const v=o.sides[side],f=r.perspective,a=r.assessment,p=a.paths?.[side],data=f[side],body=$('body57');
+ body.replaceChildren();
+ text('title57',r.asset+' · '+side.toUpperCase()+' outlook');
+ $('title57').style.color=colors57[side.toUpperCase()];
+ row(body,'Reference price',money(f.price));
+ row(body,'Target · 6h',money(r.market_context.targets[side]));
+ row(body,'Gross ROI · 10×','10.9%');
+ row(body,'Entry quality',v.entry);
+ row(body,'Risk',v.risk);
+ if(v.obstacle)row(body,'Before target · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge)+' · '+percent(v.obstacle.distance));
+ for(const [role,z] of Object.entries(o.history)){
+    row(body,'Historical '+role,money(z.low)+(z.high!==z.low?' – '+money(z.high):''));
+    row(body,'Distance to '+role,percent(z.distance)+(z.reference_only?' · reference':''));
+ }
+ const count=k=>k+' / '+f.samples;
+ row(body,'6h close in this direction',count(data.direction));
+ row(body,'Target touched',count(data.hits));
+ row(body,'Target reached first',count(data.first));
+ if(p)row(body,'Target before 0.50% pullback',count(p.target+(p.unknown?'–'+(p.target+p.unknown):'')));
+ for(const [heading,items] of [['In favor',v.positives],['Risks',v.risks]]){
+   if(!items.length)continue;
+   const h=document.createElement('strong');h.textContent=heading;body.append(h);
+   for(const s of items)note(body,s);
+ }
+ note(body,'Experimental grades. A level within 0.50%, an opposing close lead or more pullbacks first can flag a poor entry. Fees and funding excluded.');
+ if(!trade.open)trade.showModal();
+ body.scrollTop=0;
+}
+$('close57').onclick=()=>trade.close();
+let touchY=null;
+grip.addEventListener('touchstart',e=>{touchY=e.touches[0].clientY},{passive:true});
+grip.addEventListener('touchend',e=>{if(touchY!==null&&e.changedTouches[0].clientY-touchY>48)trade.close();touchY=null});
+trade.onclick=e=>{if(e.target===trade&&e.clientY<trade.getBoundingClientRect().top)trade.close()};
+$('longCard').onclick=()=>showTrade('long');$('shortCard').onclick=()=>showTrade('short');
+$('detailsBtn').onclick=()=>showDetails('evidencePanel');
 if(window.innerWidth<600)$('zoom').value='40';
 let lastWidth=0;
 if(window.ResizeObserver)new ResizeObserver(entries=>{
@@ -403,7 +475,7 @@ function draw(){
     $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
  }
 }
-function clearScreen(){pinned=null;panel.hidden=true;$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
+function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true;$('dashboard').classList.add('waiting');$('outlook').hidden=true;clearInterval(timer);
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
  $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
@@ -415,6 +487,7 @@ function clearScreen(){pinned=null;panel.hidden=true;$('dashboard').classList.ad
  text('warning','');for(const id of ['evidence','levelDetails','marketDetails','news'])text(id,'No result yet.');preparePan();
 }
 function render(r){
+ if(trade.open)trade.close();
  panel.hidden=true;
  if(r.dashboard_version!=='4.6')throw Error('inactive');
  $('dashboard').classList.remove('waiting');$('outlook').hidden=true;$('pairPanel').hidden=true;
@@ -455,6 +528,7 @@ function render(r){
     if(n){
        const a=f.long.direction,b=f.short.direction;
 
+       row(e,'6h closes','↑ '+percent(100*a/n,1)+' ↓ '+percent(100*b/n,1));
        text('signalNote','6h close · ↑ '+percent(100*a/n,1)+'   ↓ '+percent(100*b/n,1)+(n>a+b?'   Flat '+percent(100*(n-a-b)/n,1):''));
 
        row(e,'Reference price','$'+fmt(r.price));
@@ -548,7 +622,16 @@ function render(r){
  text('oi',signed(tiles.oi_24h?.value));text('funding',signed(tiles.funding?.value,4));
  for(const [id,value] of Object.entries({priceTile:f?.move15,targetTile:tiles.target_roi?.value,coverage,dxy:dx?.value,oi:tiles.oi_24h?.value,funding:tiles.funding?.value}))$(id).closest('.tile').hidden=!Number.isFinite(value);
  clearInterval(timer);
- const refreshAge=()=>text('warning',[...warnings,...(Date.now()-r.request_ms>120000?['Snapshot over 2 minutes old. Run again.']:[])].join(' '));
+ let expired=null;
+ const refreshAge=()=>{
+   const old=Date.now()-r.request_ms>120000;
+   if(r.outlook57&&expired!==old){
+     if(old&&trade.open)trade.close();
+     summary57(r);expired=old;
+     for(const side of ['long','short'])$(side+'Card').disabled=old;
+   }
+   text('warning',[...warnings,...(Date.now()-r.request_ms>120000?['Snapshot over 2 minutes old. Run again.']:[])].join(' '));
+ };
  refreshAge();timer=setInterval(refreshAge,10000);
  preparePan();
 }

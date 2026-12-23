@@ -9,7 +9,7 @@ def legacy(app,asset):
         time.sleep(.5)
     if info['status']!='done':return {'status':'error'}
     result=info['result']
-    for key in ('diagnostics','chart','sections','validation_curve','warnings'):
+    for key in ('diagnostics','chart','validation_curve','warnings'):
         result.pop(key,None)
     return {'status':'done','result':result}
 
@@ -30,7 +30,7 @@ def calculate(app,asset,cut):
     r=original['result']
     try:live.combine(r,price,fx,cut,app.kb_db)
     except Exception as exc:
-        print('5.6 projection:',type(exc).__name__,flush=True)
+        print('5.7 projection:',type(exc).__name__,flush=True)
         return {'status':'error'}
     live.assess(r,price,other)
     if price and len(price)>2:
@@ -39,12 +39,20 @@ def calculate(app,asset,cut):
             zone_activity(r["market_context"]["zones"],price[2][0],cut)
             enrich(r["author_levels"]["levels"],price[2][0],cut,app.kb_db,owner=bool(getattr(app,"forward",None)))
         except Exception as exc:
-            print("5.6 level history unavailable",type(exc).__name__,flush=True)
+            print("5.7 level history unavailable",type(exc).__name__,flush=True)
+    sections=r.pop('sections',[])
+    try:
+        from outlook57 import evaluate
+        r['outlook57']=evaluate(r)
+    except Exception as exc:
+        print('Entry assessment unavailable',type(exc).__name__,flush=True)
     if getattr(app,'forward',None):
+        r['_sources57']=sections
         app.forward.record(r)
+        r.pop('_sources57',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.6 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.7 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -67,7 +75,15 @@ def journal_summary(report):
         for name,bucket in report.get('checks54',{}).get(asset,{}).items():
             close=f"{bucket['close']}/{bucket['close_n']}" if bucket['close_n'] else 'n/a'
             first=f"{bucket['first']}/{bucket['first_n']}" if bucket['first_n'] else 'n/a'
-            lines.append(f"5.6 {name} · close {close} · first hit {first}")
+            prefix='All versions' if report.get('entries57') else '5.6'
+            lines.append(f"{prefix} {name} · close {close} · first hit {first}")
+        for key, bucket in sorted(report.get('entries57',{}).get(asset,{}).items()):
+            lines.append(f"5.7 {key} · target before 0.50% pullback {bucket['target']}/{bucket['n']} · unclear {bucket['unknown']}")
+        for side in ('long','short'):
+            b=report.get('forward_brier',{}).get(asset+'_'+side)
+            if b:lines.append(f"{side.upper()} Brier · model {b['model']:.3f} / base {b['baseline']:.3f} · n={b['n']}")
+    for asset,source in sorted(report.get('sources57',{}).items()):
+        lines.append(asset+' · '+source)
     lines.append('\nBinance perpetual · Request-time reference. Windows may overlap. '
                  'Ties and flat closes are excluded from direction. First target requires a leading side and a clear first hit. These figures do not measure profit.')
     return '\n'.join(lines)
@@ -109,6 +125,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text='Fear & Greed · Personal Market Intelligence',
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=57'}}]]})
 
 

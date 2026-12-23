@@ -334,13 +334,34 @@ def realized(get,asset,cut,p):
     head=edge(cut+1,start)
     tail=edge(end//MIN*MIN,end+1)
     if not head:head=[[cut,p,p,p,p]]
-    return path(head+bars+tail,p)
+    full=head+bars+tail
+    out=path(full,p)
+    # Sub-hour boundaries within a minute are not observable from OHLC.
+    # Use the last complete minute at 1/2/4h. The 6h endpoint is exact.
+    out['horizons']={}
+    for hours in (1,2,4,6):
+        limit=cut+hours*HOUR
+        rows=full if hours==6 else head+[b for b in bars if b[0]+MIN<=limit]
+        result=out if hours==6 else path(rows,p)
+        block=dict(as_of_ms=limit if hours==6 else (limit//MIN)*MIN-1,
+                   close=rows[-1][4],direction=result['direction'],first=result['first'])
+        for side,index,sign in [('long',3,-1),('short',2,1)]:
+            hit=result[side+'_minute']
+            def drawdown(subset):
+                return max([0.]+[100*sign*(b[index]/p-1) for b in subset])
+            block[side]=dict(hit=bool(hit),order=pullback_case(rows,p,side),
+                  mae_min=drawdown(rows[:hit-1] if hit else rows),
+                  mae_max=drawdown(rows[:hit] if hit else rows))
+        out['horizons'][str(hours)]=block
+    return out
 
 class ForwardJournal(Journal):
     def record(self,r):
         stats=r.get('perspective')
         if not stats:return
-        payload=dict(version='5.6',assessment=r.get('assessment'),lean=stats.get('lean','tie'),regimes=r.get('regimes') or [],
+        payload=dict(version='5.7' if 'outlook57' in r else '5.6',
+            outlook57=r.get('outlook57'),sources=r.get('_sources57'),tiles=r.get('market_tiles'),
+            flows=r['market_context'].get('flows'),assessment=r.get('assessment'),lean=stats.get('lean','tie'),regimes=r.get('regimes') or [],
             stats=stats,targets=r['market_context']['targets'],obstacles=r['market_context']['obstacles'],
             coverage=r.get('available_sections'),requested=r.get('requested_sections'),quality=r.get('data_quality'))
         with closing(self.db()) as db,db:
@@ -353,6 +374,8 @@ class ForwardJournal(Journal):
         # Compare the two independent touch estimates with unfiltered, mature history.
         seen=set()
         losses={}
+        entries=report['entries57']={}
+        sources=report['sources57']={}
         checks=report['checks54']={}
         with closing(self.db()) as db:
             for asset,t,raw,observed in db.execute("SELECT asset,start,payload,actual FROM runs WHERE state='done' ORDER BY id"):
@@ -361,6 +384,15 @@ class ForwardJournal(Journal):
                 payload=json.loads(raw)
                 stats=payload['stats']
                 actual=json.loads(observed)
+                outlook=payload.get('outlook57')
+                horizon=actual.get('horizons',{}).get('6')
+                if outlook and horizon:
+                    for side,item in outlook['sides'].items():
+                        key=side.upper()+' '+item['entry']
+                        group=entries.setdefault(asset,{}).setdefault(key,dict(n=0,target=0,unknown=0))
+                        group['n']+=1
+                        for outcome in ('target','unknown'):
+                            group[outcome]+=int(horizon[side]['order']==outcome)
                 votes=(payload.get('assessment') or {}).get('votes')
                 if votes:
                     section=checks.setdefault(asset,{})
@@ -380,6 +412,17 @@ class ForwardJournal(Journal):
                     a,b=losses.setdefault((asset,side),([],[]))
                     a.append((row['pct']/100-y)**2)
                     b.append((row['baseline_pct']/100-y)**2)
+            for asset in ('BTC','ETH'):
+                latest=db.execute("SELECT start,payload FROM runs WHERE asset=? ORDER BY start DESC,id DESC LIMIT 1",(asset,)).fetchone()
+                if not latest:continue
+                t,raw=latest
+                payload=json.loads(raw)
+                stats=payload.get('stats',{})
+                if payload.get('version')=='5.7':
+                    missing=[g['name']+'.'+str(k) for g in payload.get('sources') or [] for k in g.get('failed',[])]
+                    sources[asset]=(f"Latest request · {iso(t)[:16]} UTC · sections {payload.get('coverage')}/{payload.get('requested')} · "
+                        f"features {stats.get('features',0)}/12 · spot {bool(stats.get('spot_used'))} · OI {bool(stats.get('oi_used'))}"
+                        + (' · failed '+', '.join(missing)[:250] if missing else ''))
         report['forward_brier']={asset+'_'+side:dict(n=len(a),model=statistics.mean(a),
             baseline=statistics.mean(b)) for (asset,side),(a,b) in losses.items()}
         report['warnings']=['first_run_per_asset_timestamp','windows_overlap','no_execution_costs']
