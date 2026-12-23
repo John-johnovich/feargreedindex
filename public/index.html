@@ -217,7 +217,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.8');
+badge.textContent=badge.textContent.replace('5.6','5.9');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -641,7 +641,7 @@ function render(r){
        row(e,'Both targets / neither',f.both+' / '+f.neither);
        if(f.ambiguous)row(e,'Order unclear',f.ambiguous);
        note(e,'Similar minutes in the last '+Math.round(f.days)+' days. Both targets can be hit. Pullbacks exclude the hit minute. Costs excluded.');
-       note(e,'Matched on price, range and futures flow'+(f.spot_used?', spot flow':'')+(f.oi_used?', open interest':'')+'. Levels and news are context only.');
+       note(e,'Matching inputs: '+f.features+' of 12. Levels inform entry quality. News is context only.');
     }
     const assessment=r.assessment||{},votes=assessment.votes,pair=assessment.pair;
     const obstacles=[];

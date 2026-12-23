@@ -359,7 +359,8 @@ class ForwardJournal(Journal):
     def record(self,r):
         stats=r.get('perspective')
         if not stats:return
-        payload=dict(context58=r.get('context58'),version='5.8' if 'context58' in r else '5.7' if 'outlook57' in r else '5.6',
+        payload=dict(study59=r.get('_study59'),context58=r.get('context58'),
+            version='5.9' if '_study59' in r else '5.8' if 'context58' in r else '5.7' if 'outlook57' in r else '5.6',
             outlook57=r.get('outlook57'),sources=r.get('_sources57'),tiles=r.get('market_tiles'),
             flows=r['market_context'].get('flows'),assessment=r.get('assessment'),lean=stats.get('lean','tie'),regimes=r.get('regimes') or [],
             stats=stats,targets=r['market_context']['targets'],obstacles=r['market_context']['obstacles'],
@@ -374,6 +375,7 @@ class ForwardJournal(Journal):
         # Compare the two independent touch estimates with unfiltered, mature history.
         seen=set()
         losses={}
+        records59=[]
         entries=report['entries57']={}
         sources=report['sources57']={}
         checks=report['checks54']={}
@@ -384,6 +386,8 @@ class ForwardJournal(Journal):
                 payload=json.loads(raw)
                 stats=payload['stats']
                 actual=json.loads(observed)
+                if payload.get('study59'):
+                    records59.append((asset,t,payload['study59'],actual))
                 if payload.get('context58'):
                     from context58 import tally
                     tally(report,asset,payload['context58'],actual)
@@ -421,11 +425,20 @@ class ForwardJournal(Journal):
                 t,raw=latest
                 payload=json.loads(raw)
                 stats=payload.get('stats',{})
-                if payload.get('version') in ('5.7','5.8'):
+                if payload.get('version') in ('5.7','5.8','5.9'):
                     missing=[g['name']+'.'+str(k) for g in payload.get('sources') or [] for k in g.get('failed',[])]
                     sources[asset]=(f"Latest request · {iso(t)[:16]} UTC · sections {payload.get('coverage')}/{payload.get('requested')} · "
                         f"features {stats.get('features',0)}/12 · spot {bool(stats.get('spot_used'))} · OI {bool(stats.get('oi_used'))}"
                         + (' · failed '+', '.join(missing)[:250] if missing else ''))
+                    if payload.get('version')=='5.9':
+                        study=payload.get('study59')
+                        if study:
+                            sources[asset]+=' · inputs '+', '.join(study['inputs'])
+                            if 'combined' not in study['models']:sources[asset]+=' · combined unavailable'
+                        else:sources[asset]+=' · study unavailable'
+        if records59:
+            from study59 import score
+            report['study59']=score(records59)
         report['forward_brier']={asset+'_'+side:dict(n=len(a),model=statistics.mean(a),
             baseline=statistics.mean(b)) for (asset,side),(a,b) in losses.items()}
         report['warnings']=['first_run_per_asset_timestamp','windows_overlap','no_execution_costs']

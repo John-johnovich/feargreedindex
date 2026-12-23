@@ -55,11 +55,21 @@ def calculate(app,asset,cut):
             print('Momentum comparison unavailable',type(exc).__name__,flush=True)
     if getattr(app,'forward',None):
         r['_sources57']=sections
-        app.forward.record(r)
-        r.pop('_sources57',None)
+        r['_study59']=None
+        if price and len(price)>2:
+            try:
+                from study59 import predict
+                r['_study59']=predict(price[2],r.get('perspective'))
+            except Exception as exc:
+                print('5.9 study skipped',type(exc).__name__,flush=True)
+        try:
+            app.forward.record(r)
+        finally:
+            r.pop('_study59',None)
+            r.pop('_sources57',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.8 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.9 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -93,6 +103,9 @@ def journal_summary(report):
             if b:lines.append(f"{side.upper()} Brier · model {b['model']:.3f} / base {b['baseline']:.3f} · n={b['n']}")
     for asset,source in sorted(report.get('sources57',{}).items()):
         lines.append(asset+' · '+source)
+    if report.get('study59'):
+        from study59 import lines as study_lines
+        lines.extend(study_lines(report['study59']))
     lines.append('\nBinance perpetual · Request-time reference. Windows may overlap. '
                  'Ties and flat closes are excluded from direction. First target requires a leading side and a clear first hit. These figures do not measure profit.')
     return '\n'.join(lines)
@@ -139,6 +152,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text='Fear & Greed · Personal Market Intelligence',
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=58'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=59'}}]]})
 
 
