@@ -96,6 +96,40 @@ body:has(#trade57[open]){overflow:hidden}
 #body57{padding:6px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;font-size:14px}
 #body57 strong{display:block;margin:14px 0 6px}#body57 p{line-height:1.45;color:#c2cbd9;margin:4px 0}#body57 p:last-child{font-size:12px;color:#a8b3c0;margin-top:16px}
 #body57 .detail-row{flex-wrap:wrap;font-size:14px}
+/* Keep the snapshot readable at its original time. */
+#quoteAge.old,#age57{color:#f2c56b}
+#age57{padding:6px 16px;font-size:12px}
+#snapshotAt,#quoteAge{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+ main:not(.waiting){padding-top:5px}
+ header{gap:8px;padding-bottom:5px}
+ .brand{font-size:16px;letter-spacing:.015em;line-height:1.15}
+ .brand-icon{width:32px;height:32px;border-radius:9px;flex:none}
+ header small{font-size:10.5px;display:block;line-height:1.3}
+ .topbadge{font-size:9px;padding:4px 6px}
+ .pair{font-size:11px;letter-spacing:0;line-height:1.35}
+ .stamp{font-size:11px;line-height:1.45;flex:none}
+ main:not(.waiting) .toolbar{margin:0}
+ main:not(.waiting) .price-row{align-items:center;margin:0 0 4px;gap:4px}
+ .price-row>div:first-child{min-width:0}
+ .price{display:inline-block;font-size:22px;line-height:1.2;margin:0}
+ #change{font-size:11px;white-space:nowrap;margin-left:4px;display:inline-block}
+ .chart-panel:not(.empty){padding:0 6px 3px}
+ .chart-top{padding:0}
+ .chart-note{padding:0 1px;line-height:1.3}
+ main.hasTargets #targetLine{display:none}
+ main:not(.waiting) .direction{margin-top:4px}
+ main:not(.waiting) .dir{min-height:72px;padding:5px 4px}
+ .dir small{font-size:11px}
+ #outlook:not([hidden]){padding:2px 0;margin-top:5px;line-height:1.25}
+ #outlook b{font-size:13px}
+}
+@media(max-width:359px){
+ header small{display:none}
+ .price{font-size:20px}
+ .stamp,#change{font-size:10.5px}
+ .chart-actions{gap:5px}
+}
 </style>
 </head>
 <body>
@@ -117,7 +151,7 @@ body:has(#trade57[open]){overflow:hidden}
 <main class="waiting" id="dashboard">
 <header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.6</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
-<div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div>6h outlook</div></div></div>
+<div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div id="quoteAge">6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
 <div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="archiveMenu" hidden>Archive</button></div>
 <div hidden id="levelSheet" aria-labelledby="sheetTitle"><section><strong id="sheetTitle"></strong><button type="button" id="closeSheet">Close</button></section><div id="sheetBody"></div></div>
@@ -145,7 +179,7 @@ body:has(#trade57[open]){overflow:hidden}
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
-</main><dialog id="trade57" aria-labelledby="title57"><div id="grip57"><strong id="title57"></strong><button type="button" id="close57">Close</button></div><div id="body57"></div></dialog>
+</main><dialog id="trade57" aria-labelledby="title57"><div id="grip57"><strong id="title57"></strong><button type="button" id="close57">Close</button></div><div id="age57" hidden></div><div id="body57"></div></dialog>
 <script>
 window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
 </script>
@@ -183,16 +217,26 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.7');
+badge.textContent=badge.textContent.replace('5.6','5.7.1');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
+function updateAge(r){
+ const elapsed=r?Date.now()-r.request_ms:0;
+ const old=elapsed>=120000;
+ const age=elapsed<3600000?Math.floor(elapsed/60000)+'m':elapsed<86400000?Math.floor(elapsed/3600000)+'h':Math.floor(elapsed/86400000)+'d';
+ text('quoteAge',old?'Snapshot · '+age+' ago':r?.market_context?.targets?'6h · ±1.09%':'6h outlook');
+ $('quoteAge').classList.toggle('old',old);
+ $('age57').hidden=!old;
+ text('age57',old?'Snapshot from '+age+' ago. Run again for current data.':'');
+ return old;
+}
 function summary57(r){
  const o=r.outlook57,box=$('outlook'),d=o.direction,v=o.sides[d];
- const stale=Date.now()-r.request_ms>120000;
+
  box.replaceChildren();
  const values=[['6h direction',o.weak?'Split':d.toUpperCase()],['Entry',o.weak?'—':v.entry],['Risk',o.weak?'—':v.risk]];
- if(stale)values.splice(0,3,['Snapshot','Expired'],['Entry','—'],['Risk','—']);
+
  for(const [label,value] of values){
    const cell=document.createElement('span'),b=document.createElement('b');
    cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
@@ -201,13 +245,14 @@ function summary57(r){
  const hist=o.history.resistance||o.history.support;
  let line=o.weak?'6h closes are nearly even. Tap either side for its risks.':
    (r.assessment.votes.conflict?'6h close and target signals disagree.':v.risks[0])||(hist?'Historical '+(o.history.resistance?'resistance ':'support ')+percent(hist.distance)+' away.':'Close, touches and first hit agree.');
- text('signalNote',stale?'Run analysis for a fresh price.':line);
+ text('signalNote',line);
  text('contextLine','');
 }
 function showTrade(side){
  const r=result,o=r?.outlook57;
  if(!o){if(r?.perspective?.samples)showDetails('evidencePanel');return}
  const v=o.sides[side],f=r.perspective,a=r.assessment,p=a.paths?.[side],data=f[side],body=$('body57');
+ updateAge(r);
  body.replaceChildren();
  text('title57',r.asset+' · '+side.toUpperCase()+' outlook');
  $('title57').style.color=colors57[side.toUpperCase()];
@@ -243,10 +288,30 @@ trade.onclick=e=>{if(e.target===trade&&e.clientY<trade.getBoundingClientRect().t
 $('longCard').onclick=()=>showTrade('long');$('shortCard').onclick=()=>showTrade('short');
 $('detailsBtn').onclick=()=>showDetails('evidencePanel');
 if(window.innerWidth<600)$('zoom').value='40';
+// Measure actual space after fonts, chart notices and Telegram viewport settle.
+let mobileHeight=310, fitFrame=0;
+function fitSnapshot(){
+ if(!result||!panel.hidden||!result.perspective?.samples)return;
+ const h=Math.min(window.innerHeight||Infinity,window.visualViewport?.height||Infinity,tg?.viewportHeight||Infinity);
+ if(!Number.isFinite(h)||!$('shortCard').getBoundingClientRect)return;
+ const bottom=$('shortCard').getBoundingClientRect().bottom+window.scrollY;
+ const room=h-bottom-12-(tg?.contentSafeAreaInset?.bottom||0);
+ const next=window.innerWidth<=600?Math.max(210,Math.min(310,Math.floor(mobileHeight+room))):310;
+ if(next!==mobileHeight){mobileHeight=next;draw()}
+}
+function scheduleFit(){
+ if(fitFrame)return;
+ fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitSnapshot()});
+}
+window.addEventListener('resize',scheduleFit);
+window.addEventListener('pageshow',()=>{updateAge(result);scheduleFit()});
+window.visualViewport?.addEventListener('resize',scheduleFit);
+tg?.onEvent?.('viewportChanged',scheduleFit);
+document.fonts?.ready.then(scheduleFit);
 let lastWidth=0;
 if(window.ResizeObserver)new ResizeObserver(entries=>{
  const w=Math.round(entries[0].contentRect.width);
- if(w && w!==lastWidth){lastWidth=w;draw()}
+ if(w && w!==lastWidth){lastWidth=w;draw();scheduleFit()}
 }).observe($('chart').parentElement);
 let pinned=null;
 function midpoint(l){const p=l.points.at(-1);return (p.low+p.high)/2}
@@ -351,7 +416,7 @@ function draw(){
  if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'6h outlook · ±1.09% price targets');return}
  const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
  const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
- const H=mobile?310:356, X=3,R=W-(mobile?88:104),Y=13,B=H-61,V=H-24,T=H-6;
+ const H=mobile?mobileHeight:356, X=3,R=W-(mobile?88:104),Y=13,B=H-61,V=H-24,T=H-6;
  chart.style.height=H+'px';chart.setAttribute('viewBox','0 0 '+W+' '+H);
  const ctx=result.market_context||{},labels=[];
  const latest=offset+view.length===rows.length, start=t(view[0].time), candleEnd=t(view.at(-1).end);
@@ -482,7 +547,7 @@ function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true
  $('tf').disabled=true;$('tf').value='1h';
  result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
- text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
+ $('dashboard').classList.remove('hasTargets');updateAge(null);text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
  text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose an asset to see its 6h outlook.');
  text('warning','');for(const id of ['evidence','levelDetails','marketDetails','news'])text(id,'No result yet.');preparePan();
 }
@@ -505,7 +570,11 @@ function render(r){
  const details=$('contextDetails'),e=$('evidence'),m=$('marketDetails'),news=$('news'),levels=$('levelDetails');
  for(const box of [details,e,m,news,levels])box.replaceChildren();
  text('pair',asset+'/USDT · '+(f?'Binance perpetual':'Spot snapshot'));
- text('snapshotAt',f?new Date(f.stamp).toISOString().slice(5,19).replace('T',' ')+' UTC':stamp(r.ticker_time));
+ const quoteTime=new Date(f?.stamp??r.ticker_time);
+ const validTime=Number.isFinite(quoteTime.getTime());
+ text('snapshotAt',validTime?quoteTime.toLocaleString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(',','')+' UTC':'—');
+ $('snapshotAt').title=validTime?quoteTime.toISOString():'';
+ $('dashboard').classList.toggle('hasTargets',!!(n&&ctx.targets));
  text('priceLabel','15m move');text('priceTile',signed(f?.move15));
  text('signalNote','');text('contextLine','');
  $('targetsToggle').parentElement.hidden=!ctx.targets;
@@ -622,18 +691,13 @@ function render(r){
  text('oi',signed(tiles.oi_24h?.value));text('funding',signed(tiles.funding?.value,4));
  for(const [id,value] of Object.entries({priceTile:f?.move15,targetTile:tiles.target_roi?.value,coverage,dxy:dx?.value,oi:tiles.oi_24h?.value,funding:tiles.funding?.value}))$(id).closest('.tile').hidden=!Number.isFinite(value);
  clearInterval(timer);
- let expired=null;
+ if(r.outlook57)summary57(r);
  const refreshAge=()=>{
-   const old=Date.now()-r.request_ms>120000;
-   if(r.outlook57&&expired!==old){
-     if(old&&trade.open)trade.close();
-     summary57(r);expired=old;
-     for(const side of ['long','short'])$(side+'Card').disabled=old;
-   }
-   text('warning',[...warnings,...(Date.now()-r.request_ms>120000?['Snapshot over 2 minutes old. Run again.']:[])].join(' '));
+   const old=updateAge(r);
+   text('warning',[...warnings,...(old?['Snapshot over 2 minutes old. Run again.']:[])].join(' '));
  };
  refreshAge();timer=setInterval(refreshAge,10000);
- preparePan();
+ preparePan();scheduleFit();
 }
 function setBusy(v){busy=v;$('run').disabled=v;$('spinner').hidden=!v;$('play').toggleAttribute('hidden',v);$('progress').hidden=!v;text('runLabel',v?'Analyzing market…':'Run analysis');q('.asset').forEach(b=>b.disabled=v)}
 async function runAnalysis(event){
