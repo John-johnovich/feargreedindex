@@ -46,13 +46,20 @@ def calculate(app,asset,cut):
         r['outlook57']=evaluate(r)
     except Exception as exc:
         print('Entry assessment unavailable',type(exc).__name__,flush=True)
+    r['context58']=None
+    if price and len(price)>2:
+        try:
+            from context58 import inspect
+            r['context58']=inspect(r,price[2])
+        except Exception as exc:
+            print('Momentum comparison unavailable',type(exc).__name__,flush=True)
     if getattr(app,'forward',None):
         r['_sources57']=sections
         app.forward.record(r)
         r.pop('_sources57',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.7 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.8 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -77,8 +84,10 @@ def journal_summary(report):
             first=f"{bucket['first']}/{bucket['first_n']}" if bucket['first_n'] else 'n/a'
             prefix='All versions' if report.get('entries57') else '5.6'
             lines.append(f"{prefix} {name} · close {close} · first hit {first}")
+        for state, b in sorted(report.get('momentum58',{}).get(asset,{}).items()):
+            lines.append(f"5.8 {state} · n={b['n']} · touch {b['hit']} · first {b['first']} · unclear {b['unknown']} · close {b['close']}")
         for key, bucket in sorted(report.get('entries57',{}).get(asset,{}).items()):
-            lines.append(f"5.7 {key} · target before 0.50% pullback {bucket['target']}/{bucket['n']} · unclear {bucket['unknown']}")
+            lines.append(f"5.7+ {key} · target before 0.50% pullback {bucket['target']}/{bucket['n']} · unclear {bucket['unknown']}")
         for side in ('long','short'):
             b=report.get('forward_brier',{}).get(asset+'_'+side)
             if b:lines.append(f"{side.upper()} Brier · model {b['model']:.3f} / base {b['baseline']:.3f} · n={b['n']}")
@@ -122,9 +131,14 @@ def handle_message(api,app,owner,url,m,bridge=None):
             message=journal_summary(app.forward.report()) if hasattr(app,'forward') else journal_summary(app.journal.report())
         except Exception:
             message='Journal temporarily unavailable. Please try again.'
+        while len(message)>3800:
+            split=message.rfind('\n',0,3800)
+            if split<=0:split=3800
+            api('sendMessage',chat_id=owner,text=message[:split])
+            message=message[split:].lstrip()
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text='Fear & Greed · Personal Market Intelligence',
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=57'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=58'}}]]})
 
 

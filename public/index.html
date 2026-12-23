@@ -217,7 +217,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.7.1');
+badge.textContent=badge.textContent.replace('5.6','5.8');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -231,11 +231,26 @@ function updateAge(r){
  text('age57',old?'Snapshot from '+age+' ago. Run again for current data.':'');
  return old;
 }
+function momentum58(r){
+ const c=r.context58;
+ if(!c?.live)return '';
+ const [a,b]=c.moves,side=c.lead.toUpperCase();
+ if(c.state==='opposed')return (a>0?'Price rising':'Price falling')+' over 15m and 1h. '+side+' leads in 6h touches.';
+ if(c.checked===r.perspective.samples&&c.same&&['short','long'].includes(c.lead)&&
+    c.hits[c.lead]<c.hits[c.lead==='long'?'short':'long'])
+   return side+' leads overall. The '+c.same+' matching 15m / 1h cases lean the other way.';
+ if(c.state==='mixed')return '15m '+signed(a)+' · 1h '+signed(b)+' · '+side+' leads in 6h touches.';
+ if(c.checked===r.perspective.samples&&2*c.same<c.checked)return 'Only '+c.same+' of '+c.checked+' matches share both price directions.';
+ if(c.flow?.state==='split')return 'Spot and perpetual flows disagree over 15m.';
+ if(c.state==='aligned'&&['long','short'].includes(c.flow?.state)&&c.flow.state!==c.lead)
+   return 'Both 15m flows oppose the '+side+' target lead.';
+ return '';
+}
 function summary57(r){
  const o=r.outlook57,box=$('outlook'),d=o.direction,v=o.sides[d];
 
  box.replaceChildren();
- const values=[['6h direction',o.weak?'Split':d.toUpperCase()],['Entry',o.weak?'—':v.entry],['Risk',o.weak?'—':v.risk]];
+ const values=[['6h close',o.weak?'Split':d.toUpperCase()],['Entry',o.weak?'—':v.entry],['Risk',o.weak?'—':v.risk]];
 
  for(const [label,value] of values){
    const cell=document.createElement('span'),b=document.createElement('b');
@@ -245,7 +260,7 @@ function summary57(r){
  const hist=o.history.resistance||o.history.support;
  let line=o.weak?'6h closes are nearly even. Tap either side for its risks.':
    (r.assessment.votes.conflict?'6h close and target signals disagree.':v.risks[0])||(hist?'Historical '+(o.history.resistance?'resistance ':'support ')+percent(hist.distance)+' away.':'Close, touches and first hit agree.');
- text('signalNote',line);
+ text('signalNote',momentum58(r)||line);
  text('contextLine','');
 }
 function showTrade(side){
@@ -261,6 +276,21 @@ function showTrade(side){
  row(body,'Gross ROI · 10×','10.9%');
  row(body,'Entry quality',v.entry);
  row(body,'Risk',v.risk);
+ const c=r.context58;
+ if(c?.live){
+   row(body,'Price · 15m / 1h',signed(c.moves[0])+' / '+signed(c.moves[1]));
+   if(c.checked===f.samples)row(body,'Same 15m and 1h directions',c.same+' / '+c.checked);
+   if(c.checked===f.samples&&c.same)row(body,'Subset touches · LONG / SHORT',c.hits.long+' / '+c.hits.short+' of '+c.same);
+   if(c.flow){
+      const flow=c.flow;
+      row(body,'Spot / perp · 15m to '+new Date(flow.end).toISOString().slice(11,16)+' UTC',signed(flow.spot,1)+' / '+signed(flow.perp,1));
+      const label={split:'Opposing flows',weak:'Below typical strength',limited:'Limited history',long:'Net buying',short:'Net selling'}[flow.state];
+      if(label)row(body,'Taker imbalance',label);
+   }
+   if((side==='short'&&c.moves.every(x=>x>0))||(side==='long'&&c.moves.every(x=>x<0)))
+      note(body,'Both recent moves oppose this side. A target touch can follow a reversal.');
+   if(c.checked===f.samples&&2*c.same<c.checked)note(body,'Fewer than half the matches share both recent price directions.');
+ }
  if(v.obstacle)row(body,'Before target · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge)+' · '+percent(v.obstacle.distance));
  for(const [role,z] of Object.entries(o.history)){
     row(body,'Historical '+role,money(z.low)+(z.high!==z.low?' – '+money(z.high):''));
@@ -659,7 +689,7 @@ function render(r){
           note(box,'Recent replay at minute closes. Small samples are descriptive only.');
        }
     }
-    for(const [label,value] of [['Price · 1h',f.move60],['Spot taker imbalance · 15m',f.spot15],['Perp taker imbalance · 15m',f.flow15],['Open interest · 1h',f.oi1]]){
+    for(const [label,value] of [['Price · 1h',f.move60],['Spot · last closed 5m bars (15m)',r.context58?.flow?.spot??f.spot15],['Perp · '+(r.context58?.flow?'same 15m':'last 15 closed minutes'),r.context58?.flow?.perp??f.flow15],['Open interest · 1h',f.oi1]]){
        if(Number.isFinite(value))row(details,label,signed(value));
     }
  }

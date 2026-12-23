@@ -359,7 +359,7 @@ class ForwardJournal(Journal):
     def record(self,r):
         stats=r.get('perspective')
         if not stats:return
-        payload=dict(version='5.7' if 'outlook57' in r else '5.6',
+        payload=dict(context58=r.get('context58'),version='5.8' if 'context58' in r else '5.7' if 'outlook57' in r else '5.6',
             outlook57=r.get('outlook57'),sources=r.get('_sources57'),tiles=r.get('market_tiles'),
             flows=r['market_context'].get('flows'),assessment=r.get('assessment'),lean=stats.get('lean','tie'),regimes=r.get('regimes') or [],
             stats=stats,targets=r['market_context']['targets'],obstacles=r['market_context']['obstacles'],
@@ -384,6 +384,9 @@ class ForwardJournal(Journal):
                 payload=json.loads(raw)
                 stats=payload['stats']
                 actual=json.loads(observed)
+                if payload.get('context58'):
+                    from context58 import tally
+                    tally(report,asset,payload['context58'],actual)
                 outlook=payload.get('outlook57')
                 horizon=actual.get('horizons',{}).get('6')
                 if outlook and horizon:
@@ -418,7 +421,7 @@ class ForwardJournal(Journal):
                 t,raw=latest
                 payload=json.loads(raw)
                 stats=payload.get('stats',{})
-                if payload.get('version')=='5.7':
+                if payload.get('version') in ('5.7','5.8'):
                     missing=[g['name']+'.'+str(k) for g in payload.get('sources') or [] for k in g.get('failed',[])]
                     sources[asset]=(f"Latest request · {iso(t)[:16]} UTC · sections {payload.get('coverage')}/{payload.get('requested')} · "
                         f"features {stats.get('features',0)}/12 · spot {bool(stats.get('spot_used'))} · OI {bool(stats.get('oi_used'))}"
