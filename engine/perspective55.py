@@ -338,7 +338,9 @@ def realized(get,asset,cut,p):
     out=path(full,p)
     # Sub-hour boundaries within a minute are not observable from OHLC.
     # Use the last complete minute at 1/2/4h. The 6h endpoint is exact.
-    out['horizons']={}
+    early=[b for b in bars if b[0]+MIN<=cut+15*MIN][-1]
+    out['horizons']={'15m':dict(as_of_ms=early[0]+MIN-1,close=early[4],
+        direction='long' if early[4]>p else 'short' if early[4]<p else 'flat')}
     for hours in (1,2,4,6):
         limit=cut+hours*HOUR
         rows=full if hours==6 else head+[b for b in bars if b[0]+MIN<=limit]
@@ -365,6 +367,12 @@ class ForwardJournal(Journal):
             flows=r['market_context'].get('flows'),assessment=r.get('assessment'),lean=stats.get('lean','tie'),regimes=r.get('regimes') or [],
             stats=stats,targets=r['market_context']['targets'],obstacles=r['market_context']['obstacles'],
             coverage=r.get('available_sections'),requested=r.get('requested_sections'),quality=r.get('data_quality'))
+        if '_flow510' in r:
+            payload.update(version='5.10',flow510=r['_flow510'])
+        if '_social591' in r:
+            from social591 import shadow
+            payload['social591']=r['_social591']
+            payload['social_prediction']=shadow(payload['study59'],r['_social591'])
         with closing(self.db()) as db,db:
             db.execute('INSERT INTO runs(asset,clicked,ready,start,payload,state) VALUES(?,?,?,?,?,?)',
                 (r['asset'],stats['cut'],now(),stats['cut'],json.dumps(payload,allow_nan=False),
@@ -375,7 +383,9 @@ class ForwardJournal(Journal):
         # Compare the two independent touch estimates with unfiltered, mature history.
         seen=set()
         losses={}
+        social_records=[]
         records59=[]
+        records510=[]
         entries=report['entries57']={}
         sources=report['sources57']={}
         checks=report['checks54']={}
@@ -386,7 +396,11 @@ class ForwardJournal(Journal):
                 payload=json.loads(raw)
                 stats=payload['stats']
                 actual=json.loads(observed)
+                if payload.get('flow510'):
+                    records510.append((asset,t,payload['flow510'],actual))
                 if payload.get('study59'):
+                    if payload.get('social_prediction'):
+                        social_records.append((asset,t,payload['study59'],payload['social_prediction'],actual))
                     records59.append((asset,t,payload['study59'],actual))
                 if payload.get('context58'):
                     from context58 import tally
@@ -425,17 +439,31 @@ class ForwardJournal(Journal):
                 t,raw=latest
                 payload=json.loads(raw)
                 stats=payload.get('stats',{})
-                if payload.get('version') in ('5.7','5.8','5.9'):
+                if 'flow510' in payload:
+                    report.setdefault('latest510',{})[asset]=payload['flow510']
+                if payload.get('version') in ('5.7','5.8','5.9','5.10'):
                     missing=[g['name']+'.'+str(k) for g in payload.get('sources') or [] for k in g.get('failed',[])]
                     sources[asset]=(f"Latest request · {iso(t)[:16]} UTC · sections {payload.get('coverage')}/{payload.get('requested')} · "
                         f"features {stats.get('features',0)}/12 · spot {bool(stats.get('spot_used'))} · OI {bool(stats.get('oi_used'))}"
                         + (' · failed '+', '.join(missing)[:250] if missing else ''))
-                    if payload.get('version')=='5.9':
+                    if payload.get('version') in ('5.9','5.10'):
                         study=payload.get('study59')
                         if study:
                             sources[asset]+=' · inputs '+', '.join(study['inputs'])
                             if 'combined' not in study['models']:sources[asset]+=' · combined unavailable'
                         else:sources[asset]+=' · study unavailable'
+                    if 'social591' in payload:
+                        soc=payload['social591']
+                        sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
+        if social_records:
+            from social591 import compare
+            report['social591']=compare(social_records)
+        if records510:
+            try:
+                from flow510 import compare as paired
+                report['scores510']=paired(records510)
+            except Exception as exc:
+                print('Flow report skipped',type(exc).__name__)
         if records59:
             from study59 import score
             report['study59']=score(records59)

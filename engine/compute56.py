@@ -16,10 +16,14 @@ def legacy(app,asset):
 
 def calculate(app,asset,cut):
     if type(cut)!=int or asset not in ('BTC','ETH'):return {'status':'error'}
-    with live.ThreadPoolExecutor(max_workers=3) as pool:
+    with live.ThreadPoolExecutor(max_workers=4) as pool:
         market=pool.submit(live.load,asset,cut,root=app.dataset_root,retain=True)
         peer=pool.submit(live.load,'ETH' if asset=='BTC' else 'BTC',cut,root=app.dataset_root,retain=True)
         dollar=pool.submit(live.dxy,cut)
+        social=None
+        if getattr(getattr(app,'forward',None),'social_enabled',False) is True:
+            from social591 import collect
+            social=pool.submit(collect,asset,cut)
         original=legacy(app,asset)
         price,fx=live.safe(market),live.safe(dollar)
         other=live.safe(peer)
@@ -55,6 +59,7 @@ def calculate(app,asset,cut):
             print('Momentum comparison unavailable',type(exc).__name__,flush=True)
     if getattr(app,'forward',None):
         r['_sources57']=sections
+        r['_social591']=live.safe(social) if social else None
         r['_study59']=None
         if price and len(price)>2:
             try:
@@ -62,14 +67,23 @@ def calculate(app,asset,cut):
                 r['_study59']=predict(price[2],r.get('perspective'))
             except Exception as exc:
                 print('5.9 study skipped',type(exc).__name__,flush=True)
+        r['_flow510']=None
+        try:
+            if price and len(price)>2:
+                from flow510 import predict as flow_predict
+                r['_flow510']=flow_predict(price[2],r.get('perspective'))
+        except Exception as exc:
+            print('Flow comparison skipped',type(exc).__name__,flush=True)
         try:
             app.forward.record(r)
         finally:
+            r.pop('_flow510',None)
             r.pop('_study59',None)
             r.pop('_sources57',None)
+            r.pop('_social591',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.9 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.10 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -103,6 +117,14 @@ def journal_summary(report):
             if b:lines.append(f"{side.upper()} Brier · model {b['model']:.3f} / base {b['baseline']:.3f} · n={b['n']}")
     for asset,source in sorted(report.get('sources57',{}).items()):
         lines.append(asset+' · '+source)
+    for asset,buckets in report.get('social591',{}).items():
+        change=' / '.join(f'{total/n:+.4f} ({n})' if n else '–' for n,total in buckets)
+        lines.append(asset+' X vs combined · Δ Brier LONG / SHORT / up close · '+change)
+    try:
+        from flow510 import lines as flow_lines
+        lines.extend(flow_lines(report))
+    except Exception:
+        lines.append('5.10 report unavailable')
     if report.get('study59'):
         from study59 import lines as study_lines
         lines.extend(study_lines(report['study59']))
@@ -152,6 +174,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text='Fear & Greed · Personal Market Intelligence',
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=59'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=510'}}]]})
 
 

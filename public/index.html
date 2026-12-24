@@ -217,7 +217,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.9');
+badge.textContent=badge.textContent.replace('5.6','5.10');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
