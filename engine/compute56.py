@@ -1,4 +1,5 @@
 import time,json,re
+from audit5102 import VERSION,runs
 import perspective55 as live
 def legacy(app,asset):
     if asset not in ('BTC','ETH') or not app.start(asset):
@@ -41,7 +42,7 @@ def calculate(app,asset,cut):
         try:
             from levels55 import enrich, zone_activity
             zone_activity(r["market_context"]["zones"],price[2][0],cut)
-            enrich(r["author_levels"]["levels"],price[2][0],cut,app.kb_db,owner=bool(getattr(app,"forward",None)))
+            enrich(r["author_levels"]["levels"],price[2][0],cut,app.kb_db,owner=bool(getattr(app,"forward",None)) and not getattr(app,"guest_mode",False))
         except Exception as exc:
             print("5.7 level history unavailable",type(exc).__name__,flush=True)
     sections=r.pop('sections',[])
@@ -57,40 +58,62 @@ def calculate(app,asset,cut):
             r['context58']=inspect(r,price[2])
         except Exception as exc:
             print('Momentum comparison unavailable',type(exc).__name__,flush=True)
+    trace={}
+    two=None
+    if price and len(price)>2:
+        try:
+            from intraday5101 import predict as research, display
+            two=research(price[2],r.get('perspective'),trace)
+            if two:
+                r['intraday']=display(two)
+        except Exception as exc:
+            two=None
+            trace['2h']='calculation error'
+            print('Intraday study unavailable',type(exc).__name__,flush=True)
     if getattr(app,'forward',None):
+        if not price or len(price)<3:trace['studies']='missing minute data'
+        r['_audit']=trace
+        r['_two5101']=two
         r['_sources57']=sections
         r['_social591']=live.safe(social) if social else None
+        if not r['_social591']:trace['social']='source disabled' if social is None else 'no valid recent snapshot'
         r['_study59']=None
         if price and len(price)>2:
             try:
                 from study59 import predict
-                r['_study59']=predict(price[2],r.get('perspective'))
+                r['_study59']=predict(price[2],r.get('perspective'),trace)
             except Exception as exc:
+                trace['study']='calculation error'
                 print('5.9 study skipped',type(exc).__name__,flush=True)
         r['_flow510']=None
         try:
             if price and len(price)>2:
                 from flow510 import predict as flow_predict
-                r['_flow510']=flow_predict(price[2],r.get('perspective'))
+                r['_flow510']=flow_predict(price[2],r.get('perspective'),trace)
         except Exception as exc:
+            trace['flow']='calculation error'
             print('Flow comparison skipped',type(exc).__name__,flush=True)
         try:
+            if r['_social591'] and 'combined' not in (r['_study59'] or {}).get('models',{}):
+                trace['social']='combined forecast unavailable'
             app.forward.record(r)
         finally:
+            r.pop('_audit',None)
+            r.pop('_two5101',None)
             r.pop('_flow510',None)
             r.pop('_study59',None)
             r.pop('_sources57',None)
             r.pop('_social591',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.10 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.10.2 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
 
 def journal_summary(report):
     states=report['states']
-    lines=['Verification since 5.3 · 6H · ±1.09%',
+    lines=['Server core '+VERSION,*report.get('audit',[]),'Verification since 5.3 · 6H · ±1.09%',
            f"Pending {states.get('pending',0)} · Checked {states.get('done',0)}",
            f"Awaiting retry {report['retries']} · Duplicates {report['duplicate_minutes']}"]
     for label in ('running','unscored','interrupted','failed'):
@@ -125,6 +148,11 @@ def journal_summary(report):
         lines.extend(flow_lines(report))
     except Exception:
         lines.append('5.10 report unavailable')
+    try:
+        from intraday5101 import lines as intraday_lines
+        lines.extend(intraday_lines(report))
+    except Exception:
+        lines.append('2h report unavailable')
     if report.get('study59'):
         from study59 import lines as study_lines
         lines.extend(study_lines(report['study59']))
@@ -146,11 +174,19 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=uid,text=text)
     if cmd=='/id':
         return reply(f'Your Telegram ID: {uid}')
-    if cmd not in ('/start','/journal','/allow','/guest','/revoke'):return
+    if cmd not in ('/start','/journal','/allow','/guest','/revoke','/runs','/guestjournal','/guestruns','/journal_on','/journal_off','/journal_status'):return
+    guest_info=('Optional test log for the owner: asset, time, market inputs, forecasts and outcomes. '
+                'No account ID in the forecast table. /journal_on to opt in, /journal_off to stop future logging. '
+                'Earlier records remain. /journal_status to check.')
     try:
         if uid!=owner:
-            if cmd!='/start' or not bridge or bridge.call('guest').get('guest')!=str(uid):
+            if not bridge or bridge.call('guest').get('guest')!=str(uid):
                 return reply(f'Fear & Greed is in private testing. Your Telegram ID: {uid}')
+            if cmd in ('/journal_on','/journal_off','/journal_status'):
+                return reply(bridge.consent(str(uid),cmd)+'\n'+guest_info)
+            if cmd!='/start':return reply('Owner only.')
+        elif cmd in ('/journal_on','/journal_off','/journal_status'):
+            return reply('Only the test account can change its consent.')
         elif cmd in ('/allow','/guest','/revoke'):
             params={}
             if cmd=='/allow':
@@ -161,11 +197,15 @@ def handle_message(api,app,owner,url,m,bridge=None):
             return reply(f'Active guest: {guest}. Send /start from that account.' if guest else 'No guest has access.')
     except Exception:
         return reply('Unable to verify access. Please retry.')
-    if cmd=='/journal':
+    if cmd in ('/journal','/runs','/guestjournal','/guestruns'):
         try:
-            message=journal_summary(app.forward.report()) if hasattr(app,'forward') else journal_summary(app.journal.report())
+            guest=cmd in ('/guestjournal','/guestruns')
+            log=bridge.guest_log() if guest else getattr(app,'forward',None) or app.journal
+            if log is None:return reply('Guest log · no table yet. Guest opt-in required.')
+            message=('Guest history · all consented sessions' if guest else 'Owner history')+'\n'
+            message+=runs(log,cmd,command[1] if len(command)>1 else '') if cmd.endswith('runs') else journal_summary(log.report())
         except Exception:
-            message='Journal temporarily unavailable. Please try again.'
+            message='Server core '+VERSION+' · Journal temporarily unavailable. Please try again.'
         while len(message)>3800:
             split=message.rfind('\n',0,3800)
             if split<=0:split=3800
@@ -173,7 +213,7 @@ def handle_message(api,app,owner,url,m,bridge=None):
             message=message[split:].lstrip()
         api('sendMessage',chat_id=owner,text=message)
     else:
-        api('sendMessage',chat_id=uid,text='Fear & Greed · Personal Market Intelligence',
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=510'}}]]})
+        api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5102'}}]]})
 
 

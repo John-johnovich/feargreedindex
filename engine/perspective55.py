@@ -205,10 +205,10 @@ def estimate(rows,p,spot=None,oi=None):
 def chart(rows,partial,cut):
     out=dict(source='Binance USDT perpetual',market='usdt_perpetual',status='computed',
              as_of=iso(cut),last_closed_at=iso(cut//HOUR*HOUR),stale=False,timeframes={})
-    for hours in (1,4):
-        frame=hours*HOUR
+    for label,minutes in (('15m',15),('1h',60),('4h',240)):
+        frame=minutes*MIN
         groups={}
-        for r in rows[-(121*hours*60):]+partial:
+        for r in rows[-(121*minutes):]+partial:
             groups.setdefault(r[0]//frame*frame,[]).append(r)
         bars=[]
         for t,w in groups.items():
@@ -216,7 +216,7 @@ def chart(rows,partial,cut):
             bars.append(dict(time=iso(t),end=iso(t+frame),open=w[0][1],close=w[-1][4],
                 high=max(r[2] for r in w),low=min(r[3] for r in w),volume=sum(r[5] for r in w),
                 forming=t+frame>cut))
-        out['timeframes'][str(hours)+'h']=bars[-120:]
+        out['timeframes'][label]=bars[-120:]
     return out
 
 def load(asset,cut,get=None,root=ROOT,extra=True,retain=False):
@@ -369,10 +369,17 @@ class ForwardJournal(Journal):
             coverage=r.get('available_sections'),requested=r.get('requested_sections'),quality=r.get('data_quality'))
         if '_flow510' in r:
             payload.update(version='5.10',flow510=r['_flow510'])
+        if '_two5101' in r:
+            payload.update(version='5.10.1',two5101=r['_two5101'])
         if '_social591' in r:
             from social591 import shadow
             payload['social591']=r['_social591']
             payload['social_prediction']=shadow(payload['study59'],r['_social591'])
+        if '_audit' in r:
+            from audit5102 import VERSION
+            payload.update(version=VERSION,skips=r['_audit'])
+            if not stats.get('samples') or stats.get('minute_proxy'):
+                payload['skips']['base']='minute proxy' if stats.get('minute_proxy') else 'no matches'
         with closing(self.db()) as db,db:
             db.execute('INSERT INTO runs(asset,clicked,ready,start,payload,state) VALUES(?,?,?,?,?,?)',
                 (r['asset'],stats['cut'],now(),stats['cut'],json.dumps(payload,allow_nan=False),
@@ -385,17 +392,24 @@ class ForwardJournal(Journal):
         losses={}
         social_records=[]
         records59=[]
+        from audit5102 import Audit
+        audit=Audit()
         records510=[]
+        intraday=[]
         entries=report['entries57']={}
         sources=report['sources57']={}
         checks=report['checks54']={}
         with closing(self.db()) as db:
-            for asset,t,raw,observed in db.execute("SELECT asset,start,payload,actual FROM runs WHERE state='done' ORDER BY id"):
-                if (asset,t) in seen:continue
+            for asset,t,raw,observed,ready,state in db.execute("SELECT asset,start,payload,actual,ready,state FROM runs ORDER BY id"):
+                payload=json.loads(raw or '{}')
+                audit.record(payload,ready)
+                if state!='done' or (asset,t) in seen:continue
                 seen.add((asset,t))
-                payload=json.loads(raw)
                 stats=payload['stats']
                 actual=json.loads(observed)
+                audit.checked(asset,payload,actual)
+                if payload.get('two5101'):
+                    intraday.append((asset,t,payload['two5101'],actual))
                 if payload.get('flow510'):
                     records510.append((asset,t,payload['flow510'],actual))
                 if payload.get('study59'):
@@ -439,14 +453,16 @@ class ForwardJournal(Journal):
                 t,raw=latest
                 payload=json.loads(raw)
                 stats=payload.get('stats',{})
+                if 'two5101' in payload:
+                    report.setdefault('latest5101',{})[asset]=payload['two5101']
                 if 'flow510' in payload:
                     report.setdefault('latest510',{})[asset]=payload['flow510']
-                if payload.get('version') in ('5.7','5.8','5.9','5.10'):
+                if payload.get('version') in ('5.7','5.8','5.9','5.10','5.10.1','5.10.2'):
                     missing=[g['name']+'.'+str(k) for g in payload.get('sources') or [] for k in g.get('failed',[])]
                     sources[asset]=(f"Latest request · {iso(t)[:16]} UTC · sections {payload.get('coverage')}/{payload.get('requested')} · "
                         f"features {stats.get('features',0)}/12 · spot {bool(stats.get('spot_used'))} · OI {bool(stats.get('oi_used'))}"
                         + (' · failed '+', '.join(missing)[:250] if missing else ''))
-                    if payload.get('version') in ('5.9','5.10'):
+                    if payload.get('version') in ('5.9','5.10','5.10.1','5.10.2'):
                         study=payload.get('study59')
                         if study:
                             sources[asset]+=' · inputs '+', '.join(study['inputs'])
@@ -455,9 +471,16 @@ class ForwardJournal(Journal):
                     if 'social591' in payload:
                         soc=payload['social591']
                         sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
+        report['audit']=audit.lines()
         if social_records:
             from social591 import compare
             report['social591']=compare(social_records)
+        if intraday:
+            try:
+                from intraday5101 import compare as compare_two
+                report['scores5101']=compare_two(intraday)
+            except Exception as exc:
+                print('2h report skipped',type(exc).__name__)
         if records510:
             try:
                 from flow510 import compare as paired

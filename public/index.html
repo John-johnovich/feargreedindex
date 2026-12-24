@@ -150,7 +150,7 @@ body:has(#trade57[open]){overflow:hidden}
 </defs></svg>
 <main class="waiting" id="dashboard">
 <header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.6</div></header>
-<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
+<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="15m">15M</option><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div id="quoteAge">6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
 <div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="archiveMenu" hidden>Archive</button></div>
@@ -217,7 +217,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.10');
+badge.textContent=badge.textContent.replace('5.6','5.10.2');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -263,6 +263,24 @@ function summary57(r){
  text('signalNote',momentum58(r)||line);
  text('contextLine','');
 }
+function intradayRows(box,x,side){
+ if(!x?.n)return;
+ const n=x.n,f=x.first,p=x.scores;
+ const count=k=>Math.round(p[k]*n);
+ const header=document.createElement('h4');
+ header.textContent='2h research · '+n+' matches';box.append(header);
+ row(box,'2h closes higher',Number.isFinite(p.up)?percent(p.up*100,1):'—');
+ row(box,side.toUpperCase()+' touched',count(side)+' / '+n);
+ row(box,'First · LONG / SHORT',(f.long||0)+' / '+(f.short||0));
+ row(box,'Neither target',(f.neither||0)+' / '+n);
+ if(f.ambiguous)row(box,'Order unknown',f.ambiguous);
+ const down=x.early.short||0,up=x.early.long||0;
+ if(down)row(box,'Below at 15m → above at 2h',count('dip_recovery')+' / '+down);
+ if(up)row(box,'Above at 15m → below at 2h',count('bounce_fade')+' / '+up);
+ note(box,'Relative to the start price. Separate sample from the 6h cards.'+
+ (!x.inputs.includes('flows')?' Spot comparison unavailable.':'')+
+ (!x.inputs.includes('oi')?' OI unavailable.':''));
+}
 function showTrade(side){
  const r=result,o=r?.outlook57;
  if(!o){if(r?.perspective?.samples)showDetails('evidencePanel');return}
@@ -276,6 +294,7 @@ function showTrade(side){
  row(body,'Gross ROI · 10×','10.9%');
  row(body,'Entry quality',v.entry);
  row(body,'Risk',v.risk);
+ intradayRows(body,r.intraday,side);
  const c=r.context58;
  if(c?.live){
    row(body,'Price · 15m / 1h',signed(c.moves[0])+' / '+signed(c.moves[1]));
@@ -574,7 +593,7 @@ function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
  $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
- $('tf').disabled=true;$('tf').value='1h';
+ $('tf').disabled=true;
  result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
  $('dashboard').classList.remove('hasTargets');updateAge(null);text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
@@ -592,8 +611,8 @@ function render(r){
  text('price',Number.isFinite(r.price)?'$'+fmt(r.price):'—');text('priceTile',Number.isFinite(r.price)?'$'+fmt(r.price):'—');
  text('change',Number.isFinite(r.change_pct)?signed(r.change_pct)+' / 24h':'Market snapshot');text('snapshotAt',stamp(r.ticker_time||r.completed_at));
  const frames=r.candle_chart?.timeframes||{};
- $('tf').disabled=!frames['1h']?.length;
- $('tf').options[1].disabled=!frames['4h']?.length;
+ for(const opt of $('tf').options)opt.disabled=!frames[opt.value]?.length;
+ $('tf').disabled=![...$('tf').options].some(o=>!o.disabled);
  if(!frames[$('tf').value]?.length)$('tf').value='1h';
  pinned=null;
  const f=r.perspective,ctx=r.market_context||{},tiles=r.market_tiles||{},n=f?.samples||0;
@@ -633,7 +652,7 @@ function render(r){
        row(e,'Reference price','$'+fmt(r.price));
        for(const side of ['long','short']){
           const v=f[side],tag=side.toUpperCase();
-          row(e,tag+' · touched by 2h / 6h',v.by2+' / '+v.hits+' of '+n);
+          row(e,tag+' · 6h sample at 2h / 6h',v.by2+' / '+v.hits+' of '+n);
           row(e,tag+' · hit first',v.first+' of '+n);
           if(Number.isFinite(v.median_adverse))row(e,tag+' · median pullback before hit',percent(v.median_adverse));
           row(e,tag+' · unfiltered hit rate',percent(v.baseline_pct,1));

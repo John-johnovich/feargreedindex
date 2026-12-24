@@ -21,17 +21,18 @@ def sample(ranked):
     return selected
 
 
-def predict(data, f):
+def predict(data, f, trace=None):
+    from audit5102 import skip,invalid
     from perspective55 import features, extras, path, pullback_case
     if not f or not f.get('samples') or f.get('minute_proxy') or f.get('delayed'):
-        return None
+        return skip(trace,'study',invalid(f))
     rows, spot, oi = data
     n=len(rows)
     cut=f['cut']
     if not 0<=cut-f['stamp']<=15000 or not rows or rows[-1][0]+M!=cut//M*M:
-        return None
+        return skip(trace,'study','invalid quote or history boundary')
     if any(b[0]-a[0]!=M for a,b in zip(rows,rows[1:])):
-        return None
+        return skip(trace,'study','history gap')
     def vector(i,price):
         return features(rows,i,price)+extras(rows[i-1][0]+M,spot or {},oi or {})
     x=vector(n,f['price'])
@@ -44,7 +45,8 @@ def predict(data, f):
         med=median(values)
         mad=median(abs(a-med) for a in values)
         if mad>1e-9:scales[j]=mad
-    if len(scales)<5:return None
+    if len(scales)<5:
+        return skip(trace,'study','fewer than 5 usable features')
     # Freeze the eligible pool even when removing one group.
     distances={i:{j:abs(z[j]-x[j])/scales[j] for j in scales}
                for i,z in pool if all(z[j] is not None for j in scales)}

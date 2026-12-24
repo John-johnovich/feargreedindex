@@ -1,0 +1,111 @@
+"""Private forecast audit. No credentials, raw exceptions or Telegram IDs."""
+from collections import Counter, defaultdict
+from contextlib import closing
+from datetime import datetime,timezone
+import json
+
+VERSION='5.10.2'
+HORIZONS=('15m','1','2','6')
+LABELS=('15M','1H','2H','6H')
+
+
+def stamp(ms):
+    return datetime.fromtimestamp(ms/1000,timezone.utc).strftime('%Y-%m-%d %H:%M:%S') if ms else 'unknown'
+
+
+def version(p):
+    return p.get('version') or 'legacy (unknown)'
+
+
+def directions(p):
+    pairs=(p.get('flow510') or {}).get('pairs') or []
+    def vote(x):
+        if x is None or abs(x-.5)<1e-10:return 'tie'
+        return 'long' if x>.5 else 'short'
+    def flow(k):
+        return vote(pairs[k][1]) if len(pairs)>k and pairs[k] else None
+    two=p.get('two5101') or {}
+    joint=two.get('scores',{}).get('joint',{})
+    return [flow(0),flow(1),vote(joint['up']) if joint.get('up') is not None else None,p.get('lean')]
+
+
+def outcomes(actual):
+    h=actual.get('horizons') or {}
+    return [(h.get(k) or {}).get('direction') or (actual.get('direction') if k=='6' else None) for k in HORIZONS]
+
+
+def leader(p):
+    stats=p.get('stats') or {}
+    a,b=[(stats.get(k) or {}).get('pct') for k in ('long','short')]
+    if a is None or b is None or a==b:return None
+    return 'long' if a>b else 'short'
+
+
+def skip(trace,group,why):
+    if trace is not None:trace[group]=why
+
+
+def invalid(f):
+    if not f:return 'missing quote'
+    if f.get('minute_proxy'):return 'minute proxy'
+    if f.get('delayed') or not 0<=f['cut']-f['stamp']<=15000:return 'quote timing'
+    return 'too few matches'
+
+
+class Audit:
+    def __init__(self):
+        self.versions=Counter()
+        self.latest=0
+        self.reasons=Counter()
+        self.results=defaultdict(Counter)
+    def record(self,p,ready):
+        self.versions[version(p)]+=1
+        self.latest=max(self.latest,ready or 0)
+        for k,v in (p.get('skips') or {}).items():
+            self.reasons[k+' · '+v]+=1
+    def checked(self,asset,p,actual):
+        c=self.results[asset]
+        for key,guess,y in zip(LABELS,directions(p),outcomes(actual)):
+            if guess not in ('long','short') or y not in ('long','short'):continue
+            c[key+' n']+=1
+            c[key+' correct']+=int(guess==y)
+            c[key+guess+' n']+=1
+            c[key+guess+' wrong']+=int(guess!=y)
+        side=leader(p)
+        if side and actual.get('first') in ('long','short'):
+            c[side+' first n']+=1
+            c[side+' first wrong']+=int(side!=actual['first'])
+    def lines(self):
+        out=['Last saved UTC · '+(stamp(self.latest) if self.latest else '—'),
+             'Saved by version · '+(' / '.join(f'{k}: {n}' for k,n in self.versions.items()) or 'none')]
+        if self.results:out.append('Close accuracy · wrong by lean (LONG / SHORT)')
+        for asset,c in sorted(self.results.items()):
+            def frac(key,what='wrong'):
+                return f"{c[key+' '+what]}/{c[key+' n']}" if c[key+' n'] else '—'
+            for h in LABELS:
+                out.append(f"{asset} {h} · correct {frac(h,'correct')} · LONG err {frac(h+'long')} · SHORT err {frac(h+'short')}")
+            out.append(f"{asset} 6H touch lead · opposite first LONG {frac('long first')} / SHORT {frac('short first')}")
+        if self.reasons:
+            out.append('Study skips · recorded since 5.10.2')
+            out.extend(f'{label}: {n}' for label,n in self.reasons.most_common())
+        out.append('15M/1H flow · 2H joint · 6H base. Flat, tied and missing directions excluded.')
+        return out
+
+
+def runs(journal,cmd,before):
+    if before and (not before.isascii() or not before.isdigit() or len(before)>18):
+        return 'Use '+cmd+' or the cursor shown on the last page.'
+    with closing(journal.db()) as db:
+        rows=db.execute('SELECT id,asset,start,ready,payload,state,actual FROM runs'+(' WHERE id<?' if before else '')+' ORDER BY id DESC LIMIT 7',
+                        (int(before),) if before else ()).fetchall()
+    code={'long':'L','short':'S','flat':'flat','tie':'tie'}
+    out=[f'Server {VERSION} · UTC · 15M 1H 2H 6H · forecast/actual']
+    for uid,asset,t,ready,raw,state,actual in rows[:6]:
+        p=json.loads(raw or '{}')
+        y=json.loads(actual or '{}')
+        out.append(f'#{uid} {asset} · {version(p)} · {state} · {stamp(t)}')
+        out.append('  '.join(code.get(a,'–')+'/'+code.get(b,'–') for a,b in zip(directions(p),outcomes(y))))
+        if p.get('skips'):out.append(' | '.join(k+' '+v for k,v in p['skips'].items())[:260])
+    if len(rows)>6:out.append(f'Older: {cmd} {rows[5][0]}')
+    if not rows:out.append('No saved forecasts.')
+    return '\n'.join(out)

@@ -40,27 +40,28 @@ def snapshot(rows, spot, i):
     return out
 
 
-def predict(data, f):
+def predict(data, f, trace=None):
+    from audit5102 import skip,invalid
     from perspective55 import path
     if not f or f.get('samples')!=40 or f.get('minute_proxy') or f.get('delayed'):
-        return None
+        return skip(trace,'flow',invalid(f))
     rows,spot,_ = data
     if not rows or not spot or not 0<=f['cut']-f['stamp']<=15000:
-        return None
+        return skip(trace,'flow','missing spot or quote timing')
     first = rows[0][0]
     if (rows[-1][0]+M!=f['cut']//M*M or
             any(row[0]!=first+k*M for k,row in enumerate(rows))):
-        return None
+        return skip(trace,'flow','history gap or stale boundary')
     indices = sorted((t-first)//M for t in f['starts'])
     if (len(indices)!=40 or indices[0]<360 or indices[-1]+360>len(rows)
             or any((t-first)%M for t in f['starts'])
             or any(b-a<360 for a,b in zip(indices,indices[1:]))):
-        return None
+        return skip(trace,'flow','invalid analog windows')
     try:
         cur = snapshot(rows,spot,len(rows))
         past = [snapshot(rows,spot,i) for i in indices]
     except (ValueError,KeyError,TypeError,ArithmeticError):
-        return None
+        return skip(trace,'flow','missing or invalid flow intervals')
     # Each block contributes one distance. Clip the effect of any single outlier.
     distances = [0.0]*40
     blocks = [('spot60','spot180'), ('perp60','perp180'), ('spot90','perp90','change90')]
@@ -93,7 +94,7 @@ def predict(data, f):
         weighted = sum(x*w for x,w in valid)/sum(w for x,w in valid)
         pairs.append([base,weighted])
     if any(abs(pairs[k][0]*100-f[s]['pct'])>1e-7 for k,s in [(3,'long'),(4,'short')]):
-        return None
+        return skip(trace,'flow','baseline mismatch')
     return dict(revision=1,flow=cur,pairs=pairs,ess=sum(weights)**2/sum(w*w for w in weights))
 
 

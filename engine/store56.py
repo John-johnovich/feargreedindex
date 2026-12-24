@@ -2,16 +2,34 @@
 import os,json,gzip,time,tempfile
 from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse,unquote_plus
+from contextvars import ContextVar
+
+stage=ContextVar('cloud_stage',default='startup')
+def db_url(raw):
+    url=raw.strip()
+    if urlparse(url).scheme not in ('postgres','postgresql'):
+        raise ValueError('Use PostgreSQL TCP URL')
+    head,_,query=url.partition('?')
+    kept=[]
+    for pair in query.split('&'):
+        if not pair:continue
+        k,_,v=pair.partition('=')
+        k=unquote_plus(k)
+        if k in ('pgbouncer','connection_limit','pool_timeout','statement_cache_size'):continue
+        if k=='schema' and unquote_plus(v)=='public':continue
+        kept.append(pair)
+    return head+('?'+'&'.join(kept) if kept else '')
 import psycopg
 from perspective55 import ForwardJournal
 from fg_dashboard import Dashboard
 from compute56 import calculate
 
 def connect():
-    url=os.environ['DATABASE_URL'].strip()
-    if urlparse(url).scheme not in ('postgres','postgresql'):
-        raise ValueError('Use PostgreSQL TCP URL')
+    stage.set('DATABASE_URL')
+    url=db_url(os.environ['DATABASE_URL'])
+    psycopg.conninfo.conninfo_to_dict(url)
+    stage.set('postgres_connect')
     options={} if not urlparse(url).hostname else {'sslmode':'require'}
     return psycopg.connect(url,connect_timeout=12,prepare_threshold=None,**options)
 
@@ -31,29 +49,65 @@ def save(c,name,raw,stamp=0):
 
 def restore(c,name,path,required=True):
     # Bound individual result rows for poolers. Content stays consistent in this statement.
+    stage.set("read_"+name)
     chunks=c.execute('''SELECT substring(content from i for 262144) FROM fg56_files,
-      LATERAL generate_series(1,octet_length(content),262144) i WHERE name=%s ORDER BY i''',(name,)).fetchall()
+      LATERAL generate_series(1,octet_length(content),262144) i WHERE name=%s ORDER BY i''',(name,),binary=True).fetchall()
     if not chunks:
         if required:raise RuntimeError('Run migration')
         return
+    stage.set("unpack_"+name)
     path.write_bytes(gzip.decompress(b''.join(bytes(row[0]) for row in chunks)))
 
 class Connection:
     """Adapt the fixed SQL statements of both existing journal reports."""
-    def __init__(self):
+    def __init__(self,guest=False):
+        self.table=' fg5102_test_runs' if guest else ' fg56_runs'
         self.pg=connect()
         self.pg.autocommit=True
     def execute(self,sql,args=()):
-        return self.pg.execute(sql.replace(' runs',' fg56_runs').replace('?','%s'),args)
+        return self.pg.execute(sql.replace(' runs',self.table).replace('?','%s'),args)
     def __enter__(self):return self
     def __exit__(self,*args):pass
     def close(self):self.pg.close()
 
 class CloudJournal(ForwardJournal):
+    social_enabled=True
     def __init__(self):pass
     def db(self):return Connection()
 
-def run(asset,cut,owner):
+def test_table(create=False):
+    with connect() as db:
+        if db.execute("SELECT to_regclass('fg5102_test_runs')").fetchone()[0]:
+            return True
+        if not create:return False
+        db.execute('''CREATE TABLE IF NOT EXISTS fg5102_test_runs(
+          id bigserial PRIMARY KEY, asset text NOT NULL, clicked bigint NOT NULL,
+          ready bigint, start bigint, payload text, state text NOT NULL,
+          retry bigint DEFAULT 0,error text,actual text)''')
+        db.execute('CREATE INDEX IF NOT EXISTS fg5102_due ON fg5102_test_runs(state,retry,start)')
+        return True
+
+
+class GuestJournal(CloudJournal):
+    social_enabled=False
+    def __init__(self,allowed=None):self.allowed=allowed
+    def db(self):return Connection(guest=True)
+    def record(self,r):
+        try:
+            if self.allowed and self.allowed():
+                super().record(r)
+        except Exception as exc:
+            print('Guest log unavailable',type(exc).__name__,flush=True)
+
+
+def settle_test():
+    try:
+        if test_table():GuestJournal().settle()
+    except Exception as exc:
+        print('Guest check unavailable',type(exc).__name__,flush=True)
+
+
+def run(asset,cut,owner,guest_allowed=None):
     if asset not in ('BTC','ETH'):raise ValueError('asset')
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
@@ -64,13 +118,19 @@ def run(asset,cut,owner):
             restore(c,ds.name,ds)
             restore(c,'levels',kb,False)
             for name in caches:restore(c,name,root/name,False)
+            stage.set('settings_'+asset)
             meta=c.execute('SELECT content FROM fg56_files WHERE name=%s',('settings_'+asset,)).fetchone()
         settings=json.loads(gzip.decompress(bytes(meta[0])))
+        stage.set("dashboard")
         app=Dashboard(dataset_root=root,datasets={asset:ds},kb_db=kb if kb.exists() else None,
                       include_candidates=True,allow_usd_reference=True)
         for name in ('session_reports','synthesis_reports','regime_limits'):
             setattr(app,name,{asset:settings[name]} if name in settings else {})
         if owner:app.forward=CloudJournal()
+        elif guest_allowed:
+            app.guest_mode=True
+            app.forward=GuestJournal(guest_allowed)
+        stage.set("analysis")
         out=calculate(app,asset,cut)
         try:
             with connect() as c:
