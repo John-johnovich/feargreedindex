@@ -93,16 +93,15 @@ class GuestJournal(CloudJournal):
     def __init__(self,allowed=None):self.allowed=allowed
     def db(self):return Connection(guest=True)
     def record(self,r):
-        try:
-            if self.allowed and self.allowed():
-                super().record(r)
-        except Exception as exc:
-            print('Guest log unavailable',type(exc).__name__,flush=True)
+        if not self.allowed or not self.allowed():
+            return 'access_changed'
+        return super().record(r)
 
 
-def settle_test():
+def settle_test(**kwargs):
     try:
-        if test_table():GuestJournal().settle()
+        if test_table():GuestJournal().settle(**kwargs)
+        return True
     except Exception as exc:
         print('Guest check unavailable',type(exc).__name__,flush=True)
 

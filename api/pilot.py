@@ -34,14 +34,15 @@ class Guests:
     def consent(self,uid,cmd):
         if self.call('guest')['guest']!=uid:return 'Access expired.'
         key=self.name+':opt'
-        if cmd=='/journal_on':
+        if cmd=='/journal_on' and not self.ticket(uid):
             try:test_table(create=True)
             except Exception:return 'Log unavailable. Check database permissions.'
             if self.call('guest')['guest']!=uid:return 'Access expired.'
             redis('SET',key,uid+':'+secrets.token_hex(16))
         elif cmd=='/journal_off':
             redis('DEL',key)
-        return 'Test log ON' if self.ticket(uid) else 'Test log OFF'
+        if not self.ticket(uid):return 'Test log OFF'
+        return 'Test log ON · Check the receipt after Run analysis.'
     def call(self,op,**kw):
         if op in ('allow','revoke'):redis('DEL',self.name+':opt')
         if op=='allow':redis('SET',self.name,kw['account'])
@@ -108,10 +109,13 @@ def dispatch(d,headers):
             if account==owner and not probe:pool.submit(settle)
             stage.set("analysis")
             ticket=''
+            log_state='off'
             if account!=owner:
                 try:ticket=guests.ticket(account)
-                except Exception:pass
+                except Exception:log_state='consent_unavailable'
             if ticket:
+                # Drain a small batch on subsequent analyses as well as the daily cron.
+                pool.submit(settle_test,limit=3,deadline=time.monotonic()+8)
                 def allowed():
                     return guests.call('guest')['guest']==account and guests.ticket(account)==ticket
                 result=run(asset,cut,False,guest_allowed=allowed)
@@ -133,6 +137,7 @@ def dispatch(d,headers):
                 proof=hmac.digest(token.encode(),('ready|'+signed+'|'+str(ok)).encode(),'sha256').hex())
         if account!=owner and guests.call('guest')['guest']!=account:return 401,{}
         if not f:return 502,{}
+        if account!=owner and not ticket:r['receipt']=log_state
         return 200,result
     finally:
         try:redis('EVAL',"if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0",1,lock,nonce)
@@ -177,8 +182,11 @@ class handler(BaseHTTPRequestHandler):
         if len(key)<16 or not hmac.compare_digest(self.headers.get('Authorization',''),'Bearer '+key):
             return self.reply(401,{})
         try:
-            CloudJournal().settle()
-            settle_test()
+            start=time.monotonic()
+            ok=True
+            try:CloudJournal().settle(limit=128,deadline=start+110)
+            except Exception:ok=False
+            if not settle_test(limit=128,deadline=start+235) or not ok:return self.reply(503,{})
             self.reply(200,{'ok':True})
         except Exception:self.reply(503,{})
     def do_POST(self):

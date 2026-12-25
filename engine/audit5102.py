@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.10.2'
+VERSION='5.11.0'
 HORIZONS=('15m','1','2','6')
 LABELS=('15M','1H','2H','6H')
 
@@ -105,7 +105,48 @@ def runs(journal,cmd,before):
         y=json.loads(actual or '{}')
         out.append(f'#{uid} {asset} · {version(p)} · {state} · {stamp(t)}')
         out.append('  '.join(code.get(a,'–')+'/'+code.get(b,'–') for a,b in zip(directions(p),outcomes(y))))
+        stats=p.get('stats') or {}
+        if stats.get('price') and leader_values(stats):
+            out.append(f"Ref {stats['price']:,.2f} · 6h touches L {stats['long']['pct']:.1f}% / S {stats['short']['pct']:.1f}% · first {y.get('first') or '—'}")
         if p.get('skips'):out.append(' | '.join(k+' '+v for k,v in p['skips'].items())[:260])
     if len(rows)>6:out.append(f'Older: {cmd} {rows[5][0]}')
     if not rows:out.append('No saved forecasts.')
     return '\n'.join(out)
+
+def panel(flow,two,f):
+    """Public summaries only. A missing horizon has no implied vote."""
+    out={}
+    if flow:
+        for k,v in zip(('15m','1h'),flow['pairs']):
+            if v is not None:out[k]=v[1]
+    if two and two['scores']['joint'].get('up') is not None:
+        out['2h']=two['scores']['joint']['up']
+    if f and f.get('samples'):
+        a,b=[f.get(k,{}).get('direction') for k in ('long','short')]
+        if None not in (a,b) and a+b:out['6h']=a/(a+b)
+    return out
+
+def leader_values(stats):
+    return all(isinstance((stats.get(k) or {}).get('pct'),(float,int)) for k in ('long','short'))
+
+def spaced(records):
+    # Pick earliest eligible forecast, then skip overlapping windows before seeing outcomes.
+    last={}
+    groups=defaultdict(Counter)
+    for asset,t,p,y in sorted(records,key=lambda row:row[1]):
+        key=asset+' '+version(p)
+        side=leader(p)
+        if not side or t-last.get(key,-10**15)<21600000:continue
+        last[key]=t
+        c=groups[key]
+        c[side]+=1
+        for field in ('first','direction'):
+            if y.get(field) in ('long','short'):
+                c[field]+=1
+                c[field+' correct']+=int(y[field]==side)
+    out=[]
+    for label,c in groups.items():
+        out.append(f"{label} · 6h non-overlap · touch lead L {c['long']} / S {c['short']}")
+        for k in ('direction','first'):
+            if c[k]:out.append(f"{k} · lead {c[k+' correct']}/{c[k]} vs inverse {c[k]-c[k+' correct']}/{c[k]}")
+    return out

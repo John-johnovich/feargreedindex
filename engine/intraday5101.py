@@ -134,7 +134,14 @@ def predict(data, f, trace=None):
         return cache[i]
     scores = {k:summarize([at(i) for i in ids]) for k,ids in sets.items()}
     cases = [at(i) for i in sets['joint']]
-    return dict(rev=REV,cut=f['cut'],ref=f['price'],inputs=list(blocks),values=q,
+    from reaction511 import candidate
+    try:
+        extra=candidate(rows,f['price'],pool,blocks,at,choose,distance,summarize,N)
+        if not extra:skip(trace,'reaction','no aligned flows or range matches')
+    except Exception:
+        extra=None
+        skip(trace,'reaction','calculation error')
+    return dict(reaction=extra,rev=REV,cut=f['cut'],ref=f['price'],inputs=list(blocks),values=q,
                 flow_end=f['cut']//(5*M)*(5*M),n=N,history_n=len(sets['history']),
                 scores=scores,starts=[rows[i][0] for i in sets['joint']],
                 first=dict(Counter(c['first'] for c in cases)),

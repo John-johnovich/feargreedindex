@@ -381,9 +381,10 @@ class ForwardJournal(Journal):
             if not stats.get('samples') or stats.get('minute_proxy'):
                 payload['skips']['base']='minute proxy' if stats.get('minute_proxy') else 'no matches'
         with closing(self.db()) as db,db:
-            db.execute('INSERT INTO runs(asset,clicked,ready,start,payload,state) VALUES(?,?,?,?,?,?)',
+            row=db.execute('INSERT INTO runs(asset,clicked,ready,start,payload,state) VALUES(?,?,?,?,?,?) RETURNING id',
                 (r['asset'],stats['cut'],now(),stats['cut'],json.dumps(payload,allow_nan=False),
-                 'pending' if stats['samples'] and not stats['minute_proxy'] else 'unscored'))
+                 'pending' if stats['samples'] and not stats['minute_proxy'] else 'unscored')).fetchone()
+        return row[0]
 
     def report(self):
         report=super().report()
@@ -396,6 +397,7 @@ class ForwardJournal(Journal):
         audit=Audit()
         records510=[]
         intraday=[]
+        stable=[]
         entries=report['entries57']={}
         sources=report['sources57']={}
         checks=report['checks54']={}
@@ -408,6 +410,7 @@ class ForwardJournal(Journal):
                 stats=payload['stats']
                 actual=json.loads(observed)
                 audit.checked(asset,payload,actual)
+                stable.append((asset,t,payload,actual))
                 if payload.get('two5101'):
                     intraday.append((asset,t,payload['two5101'],actual))
                 if payload.get('flow510'):
@@ -457,12 +460,12 @@ class ForwardJournal(Journal):
                     report.setdefault('latest5101',{})[asset]=payload['two5101']
                 if 'flow510' in payload:
                     report.setdefault('latest510',{})[asset]=payload['flow510']
-                if payload.get('version') in ('5.7','5.8','5.9','5.10','5.10.1','5.10.2'):
+                if 'sources' in payload:
                     missing=[g['name']+'.'+str(k) for g in payload.get('sources') or [] for k in g.get('failed',[])]
                     sources[asset]=(f"Latest request · {iso(t)[:16]} UTC · sections {payload.get('coverage')}/{payload.get('requested')} · "
                         f"features {stats.get('features',0)}/12 · spot {bool(stats.get('spot_used'))} · OI {bool(stats.get('oi_used'))}"
                         + (' · failed '+', '.join(missing)[:250] if missing else ''))
-                    if payload.get('version') in ('5.9','5.10','5.10.1','5.10.2'):
+                    if 'study59' in payload and payload.get('version') not in ('5.6','5.7','5.8'):
                         study=payload.get('study59')
                         if study:
                             sources[asset]+=' · inputs '+', '.join(study['inputs'])
@@ -471,7 +474,8 @@ class ForwardJournal(Journal):
                     if 'social591' in payload:
                         soc=payload['social591']
                         sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
-        report['audit']=audit.lines()
+        from audit5102 import spaced
+        report['audit']=audit.lines()+spaced(stable)
         if social_records:
             from social591 import compare
             report['social591']=compare(social_records)
@@ -479,6 +483,8 @@ class ForwardJournal(Journal):
             try:
                 from intraday5101 import compare as compare_two
                 report['scores5101']=compare_two(intraday)
+                from reaction511 import compare as paired_reaction
+                report['reaction511']=paired_reaction(intraday)
             except Exception as exc:
                 print('2h report skipped',type(exc).__name__)
         if records510:
@@ -495,17 +501,18 @@ class ForwardJournal(Journal):
         report['warnings']=['first_run_per_asset_timestamp','windows_overlap','no_execution_costs']
         return report
 
-    def settle(self,get=None,clock=None):
+    def settle(self,get=None,clock=None,*,limit=6,deadline=None):
         t=now() if clock is None else clock
         get=get or BinanceFutures(timeout=6)._get
         with closing(self.db()) as db:
-            for uid,asset,cut,raw in db.execute("SELECT id,asset,start,payload FROM runs WHERE state='pending' AND start<=? AND retry<=? ORDER BY start LIMIT 6",(t-SPAN-3000,t)).fetchall():
+            for uid,asset,cut,raw in db.execute("SELECT id,asset,start,payload FROM runs WHERE state='pending' AND start<=? AND retry<=? ORDER BY start,id LIMIT ?",(t-SPAN-3000,t,limit)).fetchall():
+                if deadline is not None and time.monotonic()>=deadline:break
                 try:
                     actual=realized(get,asset,cut,json.loads(raw)['stats']['price'])
                 except Exception as exc:
-                    with db:db.execute("UPDATE runs SET error=?,retry=? WHERE id=?",(type(exc).__name__,t+900000,uid))
+                    with db:db.execute("UPDATE runs SET error=?,retry=? WHERE id=? AND state='pending'",(type(exc).__name__,t+900000,uid))
                 else:
-                    with db:db.execute("UPDATE runs SET state='done',actual=?,error=NULL WHERE id=?",(json.dumps(actual),uid))
+                    with db:db.execute("UPDATE runs SET state='done',actual=?,error=NULL WHERE id=? AND state='pending'",(json.dumps(actual),uid))
 
 def safe(future):
     try:return future.result()

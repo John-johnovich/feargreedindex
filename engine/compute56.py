@@ -70,6 +70,15 @@ def calculate(app,asset,cut):
             two=None
             trace['2h']='calculation error'
             print('Intraday study unavailable',type(exc).__name__,flush=True)
+    flow=None
+    try:
+        if price and len(price)>2:
+            from flow510 import predict as flow_predict
+            flow=flow_predict(price[2],r.get('perspective'),trace)
+    except Exception:
+        trace['flow']='calculation error'
+    from audit5102 import panel
+    r['horizons511']=panel(flow,two,r.get('perspective'))
     if getattr(app,'forward',None):
         if not price or len(price)<3:trace['studies']='missing minute data'
         r['_audit']=trace
@@ -85,18 +94,15 @@ def calculate(app,asset,cut):
             except Exception as exc:
                 trace['study']='calculation error'
                 print('5.9 study skipped',type(exc).__name__,flush=True)
-        r['_flow510']=None
-        try:
-            if price and len(price)>2:
-                from flow510 import predict as flow_predict
-                r['_flow510']=flow_predict(price[2],r.get('perspective'),trace)
-        except Exception as exc:
-            trace['flow']='calculation error'
-            print('Flow comparison skipped',type(exc).__name__,flush=True)
+        r['_flow510']=flow
         try:
             if r['_social591'] and 'combined' not in (r['_study59'] or {}).get('models',{}):
                 trace['social']='combined forecast unavailable'
-            app.forward.record(r)
+            saved=app.forward.record(r)
+            r['receipt']=('saved' if type(saved)==int else 'access_changed' if saved=='access_changed' else 'unconfirmed')
+        except Exception as exc:
+            print('Forecast write failed',type(exc).__name__,flush=True)
+            r['receipt']='write_failed'
         finally:
             r.pop('_audit',None)
             r.pop('_two5101',None)
@@ -106,7 +112,7 @@ def calculate(app,asset,cut):
             r.pop('_social591',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.10.2 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.11.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -153,6 +159,8 @@ def journal_summary(report):
         lines.extend(intraday_lines(report))
     except Exception:
         lines.append('2h report unavailable')
+    for key,(n,base,candidate) in report.get('reaction511',{}).items():
+        lines.append(f'{key} · 2h Brier joint / range {base:.4f} / {candidate:.4f} · n={n}')
     if report.get('study59'):
         from study59 import lines as study_lines
         lines.extend(study_lines(report['study59']))
@@ -214,6 +222,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5102'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5110'}}]]})
 
 

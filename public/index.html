@@ -150,7 +150,7 @@ body:has(#trade57[open]){overflow:hidden}
 </defs></svg>
 <main class="waiting" id="dashboard">
 <header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.6</div></header>
-<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Chart TF <select id="tf" aria-label="Chart timeframe"><option value="15m">15M</option><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
+<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Candles <select id="tf" aria-label="Chart timeframe"><option value="15m">15M</option><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div id="quoteAge">6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
 <div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="archiveMenu" hidden>Archive</button></div>
@@ -217,7 +217,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.10.2');
+badge.textContent=badge.textContent.replace('5.6','5.11.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -260,7 +260,10 @@ function summary57(r){
  const hist=o.history.resistance||o.history.support;
  let line=o.weak?'6h closes are nearly even. Tap either side for its risks.':
    (r.assessment.votes.conflict?'6h close and target signals disagree.':v.risks[0])||(hist?'Historical '+(o.history.resistance?'resistance ':'support ')+percent(hist.distance)+' away.':'Close, touches and first hit agree.');
- text('signalNote',momentum58(r)||line);
+ const h=r.horizons511||{};
+ const split=(h['2h']-.5)*(h['6h']-.5)<-1e-10;
+ const arrows=h['2h']>.5?'2h ↑ / 6h ↓':'2h ↓ / 6h ↑';
+ text('signalNote',split?arrows+' · Close estimates disagree.':momentum58(r)||line);
  text('contextLine','');
 }
 function intradayRows(box,x,side){
@@ -269,7 +272,6 @@ function intradayRows(box,x,side){
  const count=k=>Math.round(p[k]*n);
  const header=document.createElement('h4');
  header.textContent='2h research · '+n+' matches';box.append(header);
- row(box,'2h closes higher',Number.isFinite(p.up)?percent(p.up*100,1):'—');
  row(box,side.toUpperCase()+' touched',count(side)+' / '+n);
  row(box,'First · LONG / SHORT',(f.long||0)+' / '+(f.short||0));
  row(box,'Neither target',(f.neither||0)+' / '+n);
@@ -294,6 +296,15 @@ function showTrade(side){
  row(body,'Gross ROI · 10×','10.9%');
  row(body,'Entry quality',v.entry);
  row(body,'Risk',v.risk);
+ const h=r.horizons511||{};
+ if(Object.keys(h).length){
+   const heading=document.createElement('h4');
+   heading.textContent='Close above reference · research';body.append(heading);
+   for(const [k,label] of [['15m','15m · flow'],['1h','1h · flow'],['2h','2h · joint'],['6h','6h · base']]){
+     if(Number.isFinite(h[k]))row(body,label,percent(h[k]*100,1));
+   }
+   note(body,'Historical estimates, flat closes excluded. Cards show 6h target touches. Candles change the chart only.');
+ }
  intradayRows(body,r.intraday,side);
  const c=r.context58;
  if(c?.live){
@@ -757,7 +768,9 @@ async function runAnalysis(event){
    const answer=await fetchResult(asset);
    if(answer.status==='done'&&answer.result?.pilot!=='5.6')throw new PilotError('Reopen the Mini App to update.');
    if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
-   render(answer.result);text('status','')
+   render(answer.result);
+   const receipts={saved:'Forecast saved',off:'Test log off · /journal_on to opt in',access_changed:'Not saved · consent changed',consent_unavailable:'Not saved · consent check failed',write_failed:'Not saved · journal write failed'};
+   text('status',receipts[answer.result.receipt]||'Forecast save unconfirmed')
  }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}
  finally{setBusy(false)}
 }
