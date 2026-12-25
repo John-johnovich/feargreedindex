@@ -84,6 +84,22 @@ def calculate(app,asset,cut):
         trace['flow']='calculation error'
     from audit5102 import panel
     r['horizons511']=panel(flow,two,r.get('perspective'))
+    if price and len(price)>2:
+        def extra512(key,fn):
+            try:
+                import research512
+                value=fn(research512)
+                if value:r[key]=value
+                else:trace[key]='insufficient aligned data'
+            except Exception as exc:
+                trace[key]=type(exc).__name__
+        f=r.get('perspective') or {}
+        extra512('windows512',lambda m:m.curves(price[2][0],f))
+        if not (f.get('delayed') or f.get('minute_proxy')) and f.get('cut')==cut:
+            extra512('pressure512',lambda m:m.pressure(*price[2][:2]))
+        else:trace['pressure512']='stale reference'
+        extra512('geometry512',lambda m:{k:m.geometry(v) for k,v in r['candle_chart']['timeframes'].items()})
+
     if getattr(app,'forward',None):
         if not price or len(price)<3:trace['studies']='missing minute data'
         r['_audit']=trace
@@ -131,7 +147,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.11.2 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.12.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -241,6 +257,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5112'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5120'}}]]})
 
 

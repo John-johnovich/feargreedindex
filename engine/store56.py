@@ -126,7 +126,7 @@ def test_table(create=False):
 
 
 class GuestJournal(CloudJournal):
-    social_enabled=False
+    social_enabled=True
     def __init__(self,allowed=None):self.allowed=allowed
     def db(self):return Connection(guest=True)
     guest=True

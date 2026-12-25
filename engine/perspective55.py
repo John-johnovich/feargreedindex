@@ -338,11 +338,9 @@ def realized(get,asset,cut,p):
     out=path(full,p)
     # Sub-hour boundaries within a minute are not observable from OHLC.
     # Use the last complete minute at 1/2/4h. The 6h endpoint is exact.
-    early=[b for b in bars if b[0]+MIN<=cut+15*MIN][-1]
-    out['horizons']={'15m':dict(as_of_ms=early[0]+MIN-1,close=early[4],
-        direction='long' if early[4]>p else 'short' if early[4]<p else 'flat')}
-    for hours in (1,2,4,6):
-        limit=cut+hours*HOUR
+    out['horizons']={}
+    for hours in (.25,1,2,4,6):
+        limit=cut+int(hours*HOUR)
         rows=full if hours==6 else head+[b for b in bars if b[0]+MIN<=limit]
         result=out if hours==6 else path(rows,p)
         block=dict(as_of_ms=limit if hours==6 else (limit//MIN)*MIN-1,
@@ -354,7 +352,7 @@ def realized(get,asset,cut,p):
             block[side]=dict(hit=bool(hit),order=pullback_case(rows,p,side),
                   mae_min=drawdown(rows[:hit-1] if hit else rows),
                   mae_max=drawdown(rows[:hit] if hit else rows))
-        out['horizons'][str(hours)]=block
+        out['horizons']['15m' if hours==.25 else str(hours)]=block
     return out
 
 class ForwardJournal(Journal):
@@ -374,6 +372,7 @@ class ForwardJournal(Journal):
         if '_social591' in r:
             payload['social591']=r['_social591']
             payload['social_prediction']=r.get('_social_prediction')
+        payload.update({k:r[k] for k in ('windows512','pressure512') if k in r})
         if '_audit' in r:
             from audit5102 import VERSION
             payload.update(version=VERSION,skips=r['_audit'])
@@ -381,7 +380,7 @@ class ForwardJournal(Journal):
                 payload['skips']['base']='minute proxy' if stats.get('minute_proxy') else 'no matches'
         from journal_416 import encode
         # Keep the actual forecast even when an optional experiment cannot be encoded.
-        for key in ('study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
+        for key in ('windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
             if key not in payload:continue
             try:encode(payload[key])
             except (ValueError,TypeError,OverflowError):
@@ -490,6 +489,11 @@ class ForwardJournal(Journal):
                         sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
         from audit5102 import spaced
         report['audit']=audit.lines()+spaced(stable)
+        try:
+            from research512 import diagnostics
+            report['audit'].extend(diagnostics(stable))
+        except Exception as exc:
+            report['audit'].append('Window audit unavailable · '+type(exc).__name__)
         if social_records:
             try:
                 from social591 import compare

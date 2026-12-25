@@ -4,9 +4,9 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.11.2'
-HORIZONS=('15m','1','2','6')
-LABELS=('15M','1H','2H','6H')
+VERSION='5.12.0'
+HORIZONS=('15m','1','2','4','6')
+LABELS=('15M','1H','2H','4H','6H')
 
 
 def stamp(ms):
@@ -26,7 +26,9 @@ def directions(p):
         return vote(pairs[k][1]) if len(pairs)>k and pairs[k] else None
     two=p.get('two5101') or {}
     joint=two.get('scores',{}).get('joint',{})
-    return [flow(0),flow(1),vote(joint['up']) if joint.get('up') is not None else None,p.get('lean')]
+    w=(p.get('windows512') or {}).get('4h')
+    four=vote(.5+(w['long_close']-w['short_close'])/(2*w['n'])) if w and w.get('n') else None
+    return [flow(0),flow(1),vote(joint['up']) if joint.get('up') is not None else None,four,p.get('lean')]
 
 
 def outcomes(actual):
@@ -88,7 +90,7 @@ class Audit:
         if self.reasons:
             out.append('Study skips · recorded since 5.10.2')
             out.extend(f'{label}: {n}' for label,n in self.reasons.most_common())
-        out.append('15M/1H flow · 2H joint · 6H base. Flat, tied and missing directions excluded.')
+        out.append('15M/1H flow · 2H joint · 4H/6H base. Flat, tied and missing directions excluded.')
         return out
 
 
@@ -99,7 +101,7 @@ def runs(journal,cmd,before):
         rows=db.execute('SELECT id,asset,start,ready,payload,state,actual FROM runs'+(' WHERE id<?' if before else '')+' ORDER BY id DESC LIMIT 7',
                         (int(before),) if before else ()).fetchall()
     code={'long':'L','short':'S','flat':'flat','tie':'tie'}
-    out=[f'Server {VERSION} · UTC · 15M 1H 2H 6H · forecast/actual']
+    out=[f'Server {VERSION} · UTC · 15M 1H 2H 4H 6H · forecast/actual']
     for uid,asset,t,ready,raw,state,actual in rows[:6]:
         p=json.loads(raw or '{}')
         y=json.loads(actual or '{}')

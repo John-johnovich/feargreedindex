@@ -131,7 +131,21 @@ body:has(#trade57[open]){overflow:hidden}
  .chart-actions{gap:5px}
 }
 </style>
-</head>
+<style>
+.toolbar,.assets{gap:5px}.toolbar .assets{margin-right:auto}
+.toolbar .tf{display:flex;gap:4px;align-items:center;margin:0}
+#horizon,.toolbar #tf{font:600 13px system-ui;height:32px;padding:0 6px;border-radius:8px}
+#mask512{background:#142237;color:#9ecfff;border:1px solid #426084;padding:0 4px;height:30px;border-radius:8px;font-size:12px}
+#mask512[aria-pressed=true]{background:#342953;color:#e3ccff}
+@media(max-width:590px){
+.toolbar .tf{flex-direction:column;font-size:10px;gap:1px}
+#horizon,.toolbar #tf{width:68px}
+.chart-top #mask512{flex:1;min-width:0}
+.chart-top label:before,.chart-top label:has(:checked):before{display:none}
+.chart-top label,.chart-top #mask512,.chart-top #archiveMenu{font-size:11px;padding:0 1px}
+.toolbar .asset{padding:0 7px}
+}
+</style></head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
 <defs>
@@ -150,17 +164,17 @@ body:has(#trade57[open]){overflow:hidden}
 </defs></svg>
 <main class="waiting" id="dashboard">
 <header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.6</div></header>
-<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Candles <select id="tf" aria-label="Chart timeframe"><option value="15m">15M</option><option value="1h">1H</option><option value="4h">4H</option></select></label></div>
+<div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Candles <select id="tf" aria-label="Chart timeframe"><option value="15m">15M</option><option value="1h">1H</option><option value="4h">4H</option></select></label><label class="tf">Forecast <select id="horizon"><option value="15m">15M</option><option value="1h">1H</option><option value="2h">2H</option><option value="4h">4H</option><option value="6h" selected>6H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div id="quoteAge">6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
-<div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="archiveMenu" hidden>Archive</button></div>
+<div class="chart-top"><span id="chartSource">Price and volume</span><label><input id="targetsToggle" type="checkbox" checked>Targets</label><label><input id="zonesToggle" type="checkbox" checked>Zones</label><input id="levelsToggle" type="checkbox" hidden checked><button type="button" id="mask512" hidden>Patterns</button><button type="button" id="archiveMenu" hidden>Archive</button></div>
 <div hidden id="levelSheet" aria-labelledby="sheetTitle"><section><strong id="sheetTitle"></strong><button type="button" id="closeSheet">Close</button></section><div id="sheetBody"></div></div>
 <div class="chart-wrap"><svg id="chart" preserveAspectRatio="xMidYMid meet" viewBox="0 0 720 350" role="img" aria-label="Price candlesticks and volume"></svg><div id="levelTags"></div></div>
 <div id="targetLine" hidden><b id="longPrice" style="color:var(--green)"></b><span id="basis"></span><b id="shortPrice" style="color:var(--red)"></b></div><div class="chart-actions"><label for="zoom">Bars</label><select id="zoom"><option value="24">24</option><option value="40">40</option><option value="60" selected>60</option><option value="80">80</option><option value="120">120</option></select><label for="pan">History</label><input id="pan" type="range" min="0" max="0" value="0" aria-label="Scroll through historical candles"></div>
 <div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
 </div>
 <div id="outlook" hidden></div><div class="direction"><button class="dir" id="longCard" aria-label="LONG historical target evidence"><span class="round"><svg class="ico"><use href="#up"/></svg></span><span><strong>LONG</strong><span class="percent" id="longValue">—</span><small id="longHint">Not calculated</small></span></button><button class="dir short" id="shortCard" aria-label="SHORT historical target evidence"><span class="round"><svg class="ico"><use href="#down"/></svg></span><span><strong>SHORT</strong><span class="percent" id="shortValue">—</span><small id="shortHint">Not calculated</small></span></button></div>
-<div class="research-caption"><span id="conclusion">Choose an asset to see its 6h outlook.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
+<div class="research-caption"><span id="conclusion">Choose candles and forecast, then run analysis.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
 <div id="signalNote"></div><div id="contextLine"></div><div class="grid" id="tiles">
 <div class="tile" hidden><i class="gold"><svg class="ico"><use href="#coin"/></svg></i><div><span id="priceLabel">BTC Price</span><b id="priceTile">—</b></div></div>
 <div class="tile" hidden><i class="green"><svg class="ico"><use href="#target"/></svg></i><div><span>Target ROI</span><b id="targetTile">—</b><em id="targetMeta"></em></div></div>
@@ -175,7 +189,7 @@ body:has(#trade57[open]){overflow:hidden}
 <div class="notice alert" id="warning"></div>
 <details id="pairPanel" hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
-<details hidden id="evidencePanel"><summary>Target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
+<details hidden id="evidencePanel"><summary>6h target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
@@ -217,7 +231,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.11.2');
+badge.textContent=badge.textContent.replace('5.6','5.12.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -225,7 +239,7 @@ function updateAge(r){
  const elapsed=r?Date.now()-r.request_ms:0;
  const old=elapsed>=120000;
  const age=elapsed<3600000?Math.floor(elapsed/60000)+'m':elapsed<86400000?Math.floor(elapsed/3600000)+'h':Math.floor(elapsed/86400000)+'d';
- text('quoteAge',old?'Snapshot · '+age+' ago':r?.market_context?.targets?'6h · ±1.09%':'6h outlook');
+ text('quoteAge',old?'Snapshot · '+age+' ago':r?.market_context?.targets?$('horizon').value+' · ±1.09%':$('horizon').value+' outlook');
  $('quoteAge').classList.toggle('old',old);
  $('age57').hidden=!old;
  text('age57',old?'Snapshot from '+age+' ago. Run again for current data.':'');
@@ -279,7 +293,7 @@ function intradayRows(box,x,side){
  const down=x.early.short||0,up=x.early.long||0;
  if(down)row(box,'Below at 15m → above at 2h',count('dip_recovery')+' / '+down);
  if(up)row(box,'Above at 15m → below at 2h',count('bounce_fade')+' / '+up);
- note(box,'Relative to the start price. Separate sample from the 6h cards.'+
+ note(box,'Relative to the start price. Separate sample from the touch cards.'+
  (!x.inputs.includes('flows')?' Spot comparison unavailable.':'')+
  (!x.inputs.includes('oi')?' OI unavailable.':''));
 }
@@ -292,9 +306,21 @@ function showTrade(side){
  text('title57',r.asset+' · '+side.toUpperCase()+' outlook');
  $('title57').style.color=colors57[side.toUpperCase()];
  row(body,'Reference price',money(f.price));
- row(body,'Target · 6h',money(r.market_context.targets[side]));
+ const key=$('horizon').value,w=r.windows512?.[key],pressure=r.pressure512;
+ if(w){
+   row(body,key+' · touches',w[side]+' / '+w.n);
+   row(body,key+' · closed '+(side==='long'?'higher':'lower'),w[side+'_close']+' / '+w.n);
+   row(body,key+' · hit first',(w.first[side]||0)+' / '+w.n);
+   row(body,'Both / neither / order unclear',[w.both,w.first.neither||0,w.first.ambiguous||0].join(' / '));
+ }
+ if(pressure){
+   row(body,'30m flow · spot / perp',signed(pressure.spot)+' / '+signed(pressure.perp));
+   row(body,'30m price · '+stamp(new Date(pressure.end).toISOString()),signed(pressure.move));
+   if(pressure.side)note(body,'Strong '+pressure.side+' flow without matching price movement. Research only.');
+ }
+ row(body,'Target · '+key,money(r.market_context.targets[side]));
  row(body,'Gross ROI · 10×','10.9%');
- row(body,'Entry quality',v.entry);
+ note(body,'6h assessment');row(body,'Entry quality',v.entry);
  row(body,'Risk',v.risk);
  const h=r.horizons511||{};
  if(Object.keys(h).length){
@@ -303,7 +329,7 @@ function showTrade(side){
    for(const [k,label] of [['15m','15m · flow'],['1h','1h · flow'],['2h','2h · joint'],['6h','6h · base']]){
      if(Number.isFinite(h[k]))row(body,label,percent(h[k]*100,1));
    }
-   note(body,'Historical estimates, flat closes excluded. Cards show 6h target touches. Candles change the chart only.');
+   note(body,'Historical estimates, flat closes excluded. Cards show touches within the selected horizon. Candles change the chart only.');
  }
  intradayRows(body,r.intraday,side);
  const c=r.context58;
@@ -466,14 +492,55 @@ function inspectLevel({l,z,price}){
 }
 
 function preparePan(){const rows=result?.candle_chart?.timeframes?.[$('tf').value]||[];$('pan').max=Math.max(0,rows.length-Number($('zoom').value));$('pan').value=$('pan').max;$('pan').disabled=Number($('pan').max)===0;draw()}
-$('tf').onchange=preparePan;$('zoom').onchange=preparePan;$('pan').oninput=draw;$('levelsToggle').onchange=draw;$('targetsToggle').onchange=draw;$('zonesToggle').onchange=draw;
+let mask='off';
+for(const id of ['tf','horizon']){
+ try{const v=localStorage.getItem('fg512.'+id);if([...$(id).options].some(o=>o.value===v))$(id).value=v}catch{}
+ $(id).onchange=()=>{
+   try{localStorage.setItem('fg512.'+id,$(id).value)}catch{}
+   if(id==='tf'){panel.hidden=true;mask='off';preparePan()}
+   if(result)paintWindow(result);
+   else text('quoteAge', $('horizon').value+' outlook');
+ };
+}
+function paintWindow(r){
+ const k=$('horizon').value,w=r.windows512?.[k];
+ updateAge(r);
+ if(k==='6h'&&r.outlook57)summary57(r);
+ if(!w)return;
+ for(const side of ['long','short'])text(side+'Value',percent(100*w[side]/w.n,1));
+ text('conclusion',k+' touches · '+w.n+' matches · uncalibrated');
+ if(k==='6h'&&r.outlook57)return;
+ const box=$('outlook');box.replaceChildren();box.hidden=false;
+ const lean=w.long_close===w.short_close?'Split':w.long_close>w.short_close?'LONG':'SHORT';
+ for(const [label,value] of [[k+' close',lean],['First L / S',(w.first.long||0)+' / '+(w.first.short||0)],['Neither',(w.first.neither||0)+' / '+w.n]]){
+    const cell=document.createElement('span'),b=document.createElement('b');
+    cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
+ }
+ text('signalNote',w.first.neither>w.n/2?'Neither target reached in most '+k+' matches.':
+   (w.long-w.short)*(w.long_close-w.short_close)<0?'Closes and target touches disagree.':'First hit counts exclude unclear order.');
+}
+$('mask512').onclick=()=>{
+ const data=result.geometry512?.[$('tf').value]||{};
+ sheet('Chart overlays · '+$('tf').value.toUpperCase());
+ function choose(key){mask=key;panel.hidden=true;draw()}
+ action(body,'Off',()=>choose('off'));
+ if(data.pattern)action(body,data.pattern.name,()=>choose('pattern'));
+ else note(body,'No qualifying triangle or channel.');
+ if(data.fib){
+   action(body,'Fibonacci',()=>choose('fib'));
+   row(body,'Swing',fmt(data.fib.start)+' → '+fmt(data.fib.end));
+   for(const [k,v] of data.fib.lines)row(body,percent(k*100,1),fmt(v));
+ }else note(body,'No qualifying swing.');
+ note(body,'Up to 48 closed candles. Visual study only. Scores are unchanged.');
+};
+$('zoom').onchange=preparePan;$('pan').oninput=draw;$('levelsToggle').onchange=draw;$('targetsToggle').onchange=draw;$('zonesToggle').onchange=draw;
 function draw(){
  const chart=$('chart');chart.replaceChildren();$('levelTags').replaceChildren();
  $('archiveMenu').hidden=!result?.author_levels?.levels?.length;
  const data=result?.candle_chart, rows=data?.timeframes?.[$('tf').value]||[];
  chart.setAttribute('aria-label',asset+' '+$('tf').value+' candles, base volume');
  $('chartPanel').classList.toggle('empty',!rows.length);
- if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'6h outlook · ±1.09% price targets');return}
+ if(!rows.length){$('mask512').hidden=true;$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'±1.09% price targets');return}
  const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
  const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
  const H=mobile?mobileHeight:356, X=3,Y=13,B=H-61,V=H-24,T=H-6;
@@ -493,6 +560,11 @@ function draw(){
    high=Math.max(high,Number(targets.long));low=Math.min(low,Number(targets.short));
  }
  if(latest&&ctx.reference){low=Math.min(low,ctx.reference);high=Math.max(high,ctx.reference)}
+ const overlays=result.geometry512?.[$('tf').value]||{};
+ if(latest&&mask==='fib'&&overlays.fib){
+   const values=overlays.fib.lines.map(pair=>pair[1]);
+   low=Math.min(low,...values);high=Math.max(high,...values);
+ }
  const selected=pickLevels(ctx.reference,zones,archive,pinned);
  if(pinned&&archive.includes(pinned)){high=Math.max(high,pinned.points.at(-1).high);low=Math.min(low,pinned.points.at(-1).low)}
  text('archiveMenu',pinned&&latest?'Reset':$('levelsToggle').checked?'Archive':'Archive off');
@@ -554,6 +626,17 @@ function draw(){
      overlayGroup.append(svg('polyline',{points:arr.map(p=>p[0]+','+(p[1]+p[2])/2).join(' '),stroke:color,fill:'none','stroke-width':1.5,'stroke-dasharray':l.review_status==='candidate'?'2 4':'8 5'}));
    }
  }
+ const shapes=overlays;
+ $('mask512').hidden=false;$('mask512').disabled=!latest;
+ $('mask512').setAttribute('aria-pressed',String(latest&&mask!=='off'));
+ if(latest&&shapes[mask]){
+   const z=shapes[mask];
+   function guide(x1,x2,a,b){
+     overlayGroup.append(svg('line',{x1,x2,y1:y(a),y2:y(b),stroke:'#d7acff','stroke-width':1.25,'stroke-dasharray':'6 4'}))
+   }
+   if(mask==='pattern')for(const pair of [z.upper,z.lower])guide(x(t(z.start)+step/2),x(t(z.end)+step/2),...pair);
+   if(mask==='fib')for(const [k,v] of z.lines)guide(x(t(z.time)+step/2),R,v,v);
+ }
  const g=add('g',{'clip-path':'url(#plotClip)'});
  const width=Math.max(1,Math.min(12,step/span*(R-X)*.72));
  for(const c of view){
@@ -607,7 +690,7 @@ function draw(){
    }
  }
  if(!latest)notices.push('Latest levels hidden');
- text('chartNote',[...notices,latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):''].filter(Boolean).join(' · '));
+ text('chartNote',[latest&&mask==='pattern'?shapes.pattern?.name:'',latest&&mask==='fib'?'Fib 38.2 / 50 / 61.8%':'',...notices,latest&&view.at(-1).forming&&mobile?'Last candle forming':'',stale?'Stale':'',data.gap_hours?data.gap_hours+' missing hours':'',data.rejected_rows?data.rejected_rows+' rejected':'',!latest?'History · '+stamp(view.at(-1).end):''].filter(Boolean).join(' · '));
  for(const id of ['targetsToggle','zonesToggle']){
     $(id).disabled=!latest;$(id).parentElement.style.opacity=latest?'1':'.45';
  }
@@ -616,11 +699,13 @@ function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true
  q('details').forEach(x=>{x.hidden=true;x.open=false});$('detailsBtn').hidden=true;
  q('.tile').forEach(el=>el.hidden=true);text('signalNote','');
  $('targetLine').hidden=true;$('contextPanel').hidden=true;text('contextLine','');
- $('tf').disabled=true;
+ mask='off';
+ for(const id of ['tf','horizon']){$(id).disabled=false;for(const o of $(id).options)o.disabled=false}
+ text('quoteAge',$('horizon').value+' outlook');
  result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
  $('dashboard').classList.remove('hasTargets');updateAge(null);text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
- text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose an asset to see its 6h outlook.');
+ text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose candles and forecast, then run analysis.');
  text('warning','');for(const id of ['evidence','levelDetails','marketDetails','news'])text(id,'No result yet.');preparePan();
 }
 function render(r){
@@ -636,7 +721,10 @@ function render(r){
  const frames=r.candle_chart?.timeframes||{};
  for(const opt of $('tf').options)opt.disabled=!frames[opt.value]?.length;
  $('tf').disabled=![...$('tf').options].some(o=>!o.disabled);
- if(!frames[$('tf').value]?.length)$('tf').value='1h';
+ if(!frames[$('tf').value]?.length)$('tf').value=Object.keys(frames).find(k=>frames[k]?.length)||'1h';
+ mask='off';
+ for(const o of $('horizon').options)o.disabled=o.value!=='6h'&&!r.windows512?.[o.value];
+ if(!$('horizon').selectedOptions.length||$('horizon').selectedOptions[0].disabled)$('horizon').value='6h';
  pinned=null;
  const f=r.perspective,ctx=r.market_context||{},tiles=r.market_tiles||{},n=f?.samples||0;
  const details=$('contextDetails'),e=$('evidence'),m=$('marketDetails'),news=$('news'),levels=$('levelDetails');
@@ -763,7 +851,7 @@ function render(r){
  text('oi',signed(tiles.oi_24h?.value));text('funding',signed(tiles.funding?.value,4));
  for(const [id,value] of Object.entries({priceTile:f?.move15,targetTile:tiles.target_roi?.value,coverage,dxy:dx?.value,oi:tiles.oi_24h?.value,funding:tiles.funding?.value}))$(id).closest('.tile').hidden=!Number.isFinite(value);
  clearInterval(timer);
- if(r.outlook57)summary57(r);
+ paintWindow(r);
  const refreshAge=()=>{
    const old=updateAge(r);
    text('warning',[...warnings,...(old?['Snapshot over 2 minutes old. Run again.']:[])].join(' '));
