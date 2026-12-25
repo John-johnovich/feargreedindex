@@ -22,9 +22,14 @@ def calculate(app,asset,cut):
         peer=pool.submit(live.load,'ETH' if asset=='BTC' else 'BTC',cut,root=app.dataset_root,retain=True)
         dollar=pool.submit(live.dxy,cut)
         social=None
+        social_skip="source disabled"
         if getattr(getattr(app,'forward',None),'social_enabled',False) is True:
-            from social591 import collect
-            social=pool.submit(collect,asset,cut)
+            try:
+                from social591 import collect,shadow
+                social=pool.submit(collect,asset,cut)
+                social_skip='no valid recent snapshot'
+            except ImportError:
+                social_skip='social module unavailable'
         original=legacy(app,asset)
         price,fx=live.safe(market),live.safe(dollar)
         other=live.safe(peer)
@@ -85,7 +90,7 @@ def calculate(app,asset,cut):
         r['_two5101']=two
         r['_sources57']=sections
         r['_social591']=live.safe(social) if social else None
-        if not r['_social591']:trace['social']='source disabled' if social is None else 'no valid recent snapshot'
+        if not r['_social591']:trace['social']=social_skip
         r['_study59']=None
         if price and len(price)>2:
             try:
@@ -95,9 +100,15 @@ def calculate(app,asset,cut):
                 trace['study']='calculation error'
                 print('5.9 study skipped',type(exc).__name__,flush=True)
         r['_flow510']=flow
+        r['_social_prediction']=None
+        if r['_social591']:
+            try:
+                r['_social_prediction']=shadow(r['_study59'],r['_social591'])
+                if r['_social_prediction'] is None:trace['social']='combined forecast unavailable'
+            except Exception:
+                trace['social']='invalid projection'
+                r['_social591']=None
         try:
-            if r['_social591'] and 'combined' not in (r['_study59'] or {}).get('models',{}):
-                trace['social']='combined forecast unavailable'
             saved=app.forward.record(r)
             r['receipt']=('saved' if type(saved)==int else 'access_changed' if saved=='access_changed' else 'unconfirmed')
         except Exception as exc:
@@ -105,6 +116,8 @@ def calculate(app,asset,cut):
             if stage not in ('consent','connect','insert','commit','schema','reconcile'):stage='encode'
             code=getattr(exc,'sqlstate',None) or ''
             if not re.fullmatch('[A-Z0-9]{5}',code):code=type(exc).__name__
+            if isinstance(exc,ModuleNotFoundError) and re.fullmatch('[a-zA-Z0-9_.]{1,48}',exc.name or ''):
+                code+=' ('+exc.name+')'
             print('Forecast write failed',stage,code,flush=True)
             r['receipt']='write_failed'
             r['receipt_detail']=stage+' / '+code
@@ -115,9 +128,10 @@ def calculate(app,asset,cut):
             r.pop('_study59',None)
             r.pop('_sources57',None)
             r.pop('_social591',None)
+            r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.11.1 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.11.2 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -227,6 +241,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5111'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5112'}}]]})
 
 

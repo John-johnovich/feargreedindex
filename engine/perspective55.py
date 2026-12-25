@@ -372,12 +372,8 @@ class ForwardJournal(Journal):
         if '_two5101' in r:
             payload.update(version='5.10.1',two5101=r['_two5101'])
         if '_social591' in r:
-            from social591 import shadow
             payload['social591']=r['_social591']
-            try:payload['social_prediction']=shadow(payload['study59'],r['_social591'])
-            except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
-                payload['social_prediction']=None
-                r.setdefault('_audit',{})['social']='invalid projection' 
+            payload['social_prediction']=r.get('_social_prediction')
         if '_audit' in r:
             from audit5102 import VERSION
             payload.update(version=VERSION,skips=r['_audit'])
@@ -435,8 +431,11 @@ class ForwardJournal(Journal):
                         social_records.append((asset,t,payload['study59'],payload['social_prediction'],actual))
                     records59.append((asset,t,payload['study59'],actual))
                 if payload.get('context58'):
-                    from context58 import tally
-                    tally(report,asset,payload['context58'],actual)
+                    try:
+                        from context58 import tally
+                        tally(report,asset,payload['context58'],actual)
+                    except ImportError:
+                        report['context_missing']=True
                 outlook=payload.get('outlook57')
                 horizon=actual.get('horizons',{}).get('6')
                 if outlook and horizon:
@@ -492,8 +491,11 @@ class ForwardJournal(Journal):
         from audit5102 import spaced
         report['audit']=audit.lines()+spaced(stable)
         if social_records:
-            from social591 import compare
-            report['social591']=compare(social_records)
+            try:
+                from social591 import compare
+                report['social591']=compare(social_records)
+            except ImportError:
+                report['audit'].append('Social comparison unavailable · module missing')
         if intraday:
             try:
                 from intraday5101 import compare as compare_two
@@ -509,8 +511,13 @@ class ForwardJournal(Journal):
             except Exception as exc:
                 print('Flow report skipped',type(exc).__name__)
         if records59:
-            from study59 import score
-            report['study59']=score(records59)
+            try:
+                from study59 import score
+                report['study59']=score(records59)
+            except ImportError:
+                report['audit'].append('5.9 comparison unavailable · module missing')
+        if report.get('context_missing'):
+            report['audit'].append('Momentum comparison unavailable · module missing')
         report['forward_brier']={asset+'_'+side:dict(n=len(a),model=statistics.mean(a),
             baseline=statistics.mean(b)) for (asset,side),(a,b) in losses.items()}
         report['warnings']=['first_run_per_asset_timestamp','windows_overlap','no_execution_costs']
