@@ -374,16 +374,31 @@ class ForwardJournal(Journal):
         if '_social591' in r:
             from social591 import shadow
             payload['social591']=r['_social591']
-            payload['social_prediction']=shadow(payload['study59'],r['_social591'])
+            try:payload['social_prediction']=shadow(payload['study59'],r['_social591'])
+            except (ValueError,TypeError,KeyError,IndexError,ArithmeticError):
+                payload['social_prediction']=None
+                r.setdefault('_audit',{})['social']='invalid projection' 
         if '_audit' in r:
             from audit5102 import VERSION
             payload.update(version=VERSION,skips=r['_audit'])
             if not stats.get('samples') or stats.get('minute_proxy'):
                 payload['skips']['base']='minute proxy' if stats.get('minute_proxy') else 'no matches'
+        from journal_416 import encode
+        # Keep the actual forecast even when an optional experiment cannot be encoded.
+        for key in ('study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
+            if key not in payload:continue
+            try:encode(payload[key])
+            except (ValueError,TypeError,OverflowError):
+                payload[key]=None
+                payload.setdefault('skips',{})[key]='invalid optional data'
+        encoded=encode(payload)
+        state='pending' if stats['samples'] and not stats['minute_proxy'] else 'unscored'
+        return self.save_forecast(r['asset'],stats['cut'],encoded,state)
+
+    def save_forecast(self,asset,cut,encoded,state):
         with closing(self.db()) as db,db:
             row=db.execute('INSERT INTO runs(asset,clicked,ready,start,payload,state) VALUES(?,?,?,?,?,?) RETURNING id',
-                (r['asset'],stats['cut'],now(),stats['cut'],json.dumps(payload,allow_nan=False),
-                 'pending' if stats['samples'] and not stats['minute_proxy'] else 'unscored')).fetchone()
+                (asset,cut,now(),cut,encoded,state)).fetchone()
         return row[0]
 
     def report(self):
@@ -505,14 +520,20 @@ class ForwardJournal(Journal):
         t=now() if clock is None else clock
         get=get or BinanceFutures(timeout=6)._get
         with closing(self.db()) as db:
-            for uid,asset,cut,raw in db.execute("SELECT id,asset,start,payload FROM runs WHERE state='pending' AND start<=? AND retry<=? ORDER BY start,id LIMIT ?",(t-SPAN-3000,t,limit)).fetchall():
+            due=db.execute("SELECT id,asset,start,payload FROM runs WHERE state='pending' AND start<=? AND retry<=? ORDER BY start,id LIMIT ?",(t-SPAN-3000,t,limit)).fetchall()
+        # Never reserve a Postgres connection while waiting for the exchange.
+        for base in range(0,len(due),6):
+            updates=[]
+            for uid,asset,cut,raw in due[base:base+6]:
                 if deadline is not None and time.monotonic()>=deadline:break
                 try:
                     actual=realized(get,asset,cut,json.loads(raw)['stats']['price'])
+                    updates.append(("UPDATE runs SET state='done',actual=?,error=NULL WHERE id=? AND state='pending'",(json.dumps(actual),uid)))
                 except Exception as exc:
-                    with db:db.execute("UPDATE runs SET error=?,retry=? WHERE id=? AND state='pending'",(type(exc).__name__,t+900000,uid))
-                else:
-                    with db:db.execute("UPDATE runs SET state='done',actual=?,error=NULL WHERE id=? AND state='pending'",(json.dumps(actual),uid))
+                    updates.append(("UPDATE runs SET error=?,retry=? WHERE id=? AND state='pending'",(type(exc).__name__,t+900000,uid)))
+            if not updates:break
+            with closing(self.db()) as db,db:
+                for sql,args in updates:db.execute(sql,args)
 
 def safe(future):
     try:return future.result()

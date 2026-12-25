@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.11.0'
+VERSION='5.11.1'
 HORIZONS=('15m','1','2','6')
 LABELS=('15M','1H','2H','6H')
 

@@ -217,7 +217,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.11.0');
+badge.textContent=badge.textContent.replace('5.6','5.11.1');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -476,12 +476,12 @@ function draw(){
  if(!rows.length){$('targetLine').hidden=true;text('chartNote',result?'Candles unavailable.':'6h outlook · ±1.09% price targets');return}
  const offset=Math.min(Number($('pan').value),rows.length-1), view=rows.slice(offset,offset+Number($('zoom').value));
  const W=Math.max(240,Math.floor(chart.parentElement.clientWidth||window.innerWidth-42)), mobile=W<530;
- const H=mobile?mobileHeight:356, X=3,R=W-(mobile?88:104),Y=13,B=H-61,V=H-24,T=H-6;
+ const H=mobile?mobileHeight:356, X=3,Y=13,B=H-61,V=H-24,T=H-6;
  chart.style.height=H+'px';chart.setAttribute('viewBox','0 0 '+W+' '+H);
  const ctx=result.market_context||{},labels=[];
  const latest=offset+view.length===rows.length, start=t(view[0].time), candleEnd=t(view.at(-1).end);
  const step=t(view[0].end)-start, end=latest?Math.max(candleEnd,Math.min(t(data.as_of),candleEnd+step)):candleEnd;
- const span=Math.max(step,end-start), x=ts=>X+(ts-start)/span*(R-X);
+ const span=Math.max(step,end-start);
  let high=Math.max(...view.map(c=>c.high)),low=Math.min(...view.map(c=>c.low));
  const archive=latest&&$('levelsToggle').checked?(result.author_levels?.levels||[]):[];
  const zones=latest&&$('zonesToggle').checked?(ctx.zones||[]):[];
@@ -507,6 +507,14 @@ function draw(){
  }
  const pad=Math.max((high-low)*.08,high*.001);
  low=Math.max(0,low-pad);high+=pad;
+ // Measure the visible price strings in the same font as the scale.
+ const measure=document.createElement('canvas').getContext('2d');
+ measure.font='600 11px system-ui';
+ const priceLabel=price=>fmt(price,price>=100000?0:1);
+ const axis=[fmt(high,0),fmt(low,0)];
+ for(const v of selected)axis.push(priceLabel(v.price));
+ const gutter=mobile?Math.max(44,Math.ceil(Math.max(...axis.map(a=>measure.measureText(a).width)))+12):104;
+ const R=W-gutter, x=ts=>X+(ts-start)/span*(R-X);
  const y=p=>B-(p-low)/(high-low)*(B-Y), maxv=Math.max(...view.map(c=>c.volume),1);
  for(let i=0;i<=4;i++){const val=high-(high-low)*i/4,yy=y(val);add('line',{x1:X,x2:R,y1:yy,y2:yy,stroke:'#25303c','stroke-width':.8,'stroke-dasharray':'3 4'});}
  const defs=add('defs');const clip=svg('clipPath',{id:'plotClip'});clip.append(svg('rect',{x:X,y:Y,width:R-X,height:B-Y}));defs.append(clip);
@@ -528,7 +536,10 @@ function draw(){
    const color=z?(z.role==='support'?'#54d8a3':'#ff8091'):'#90caff';
    const name=z?(z.role==='support'?'S':'R'):(l.review_status==='approved'?'H':'H?');
    const secondary=l?(z?(l.review_status==='approved'?'H+ ':'H? '):'')+(l.activity?'×'+l.activity.tests:''):(z?.activity?'×'+z.activity.tests:'');
-   labels.push({outside:above||below,yy:y(Math.min(high,Math.max(low,price))),label:(above?'↑ ':below?'↓ ':'')+name+' '+fmt(price,price>=100000?0:1),color,item,secondary});
+   const role=(above?'↑ ':below?'↓ ':'')+name;
+   labels.push({outside:above||below,yy:y(Math.min(high,Math.max(low,price))),
+     label:(mobile?'':role+' ')+priceLabel(price),color,item,
+     secondary:mobile?[role,secondary].filter(Boolean).join(' '):secondary});
    if(above||below)continue;
    if(z){
      const left=X;
@@ -577,13 +588,14 @@ function draw(){
  for(const p of [...labels].reverse()){p.at=Math.min(next,p.at);next=p.at-46}
  for(let i=0;i<=4;i++){
    const price=high-(high-low)*i/4, yy=y(price);
-   if(labels.every(p=>Math.abs(p.at-yy)>24))add('text',{x:R+9,y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
+   if(labels.every(p=>Math.abs(p.at-yy)>24))add('text',{x:R+(mobile?6:9),y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
  }
  for(const p of labels){
    if(!p.outside)add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
    const tag=action($('levelTags'),p.label,()=>inspectLevel(p.item));
    Object.assign(tag.style,{top:(p.at-22)+'px',width:(W-R-5)+'px',color:p.color});
-   if(p.secondary){const second=document.createElement('small');second.textContent=p.secondary;tag.append(second)}
+   if(p.secondary){const second=document.createElement('small');second.textContent=p.secondary;if(mobile){second.style.color=p.color;second.style.maxWidth='100%';second.style.lineHeight='13px';second.style.whiteSpace='normal'}
+     tag.append(second)}
  }
  text('chartSource',result.asset+'/USDT · '+$('tf').value.toUpperCase()+' · '+data.source+(latest&&view.at(-1).forming?' · forming':''));
  const stale=data.stale||Date.now()-t(data.last_closed_at)>7200000;
@@ -770,7 +782,8 @@ async function runAnalysis(event){
    if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
    render(answer.result);
    const receipts={saved:'Forecast saved',off:'Test log off · /journal_on to opt in',access_changed:'Not saved · consent changed',consent_unavailable:'Not saved · consent check failed',write_failed:'Not saved · journal write failed'};
-   text('status',receipts[answer.result.receipt]||'Forecast save unconfirmed')
+   const why=answer.result.receipt_detail;
+   text('status',why?'Save unconfirmed · '+why:(receipts[answer.result.receipt]||'Forecast save unconfirmed'))
  }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}
  finally{setBusy(false)}
 }

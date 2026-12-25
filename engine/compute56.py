@@ -101,8 +101,13 @@ def calculate(app,asset,cut):
             saved=app.forward.record(r)
             r['receipt']=('saved' if type(saved)==int else 'access_changed' if saved=='access_changed' else 'unconfirmed')
         except Exception as exc:
-            print('Forecast write failed',type(exc).__name__,flush=True)
+            stage=getattr(app.forward,'write_stage','encode')
+            if stage not in ('consent','connect','insert','commit','schema','reconcile'):stage='encode'
+            code=getattr(exc,'sqlstate',None) or ''
+            if not re.fullmatch('[A-Z0-9]{5}',code):code=type(exc).__name__
+            print('Forecast write failed',stage,code,flush=True)
             r['receipt']='write_failed'
+            r['receipt_detail']=stage+' / '+code
         finally:
             r.pop('_audit',None)
             r.pop('_two5101',None)
@@ -112,7 +117,7 @@ def calculate(app,asset,cut):
             r.pop('_social591',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.11.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.11.1 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -222,6 +227,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5110'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5111'}}]]})
 
 

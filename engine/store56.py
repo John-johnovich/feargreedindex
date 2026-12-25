@@ -74,6 +74,43 @@ class CloudJournal(ForwardJournal):
     social_enabled=True
     def __init__(self):pass
     def db(self):return Connection()
+    guest=False
+
+    def permitted(self):return True
+
+    def save_forecast(self,asset,cut,encoded,state):
+        # Same request clock on both attempts. The dispatch lock serializes each account.
+        table='fg5102_test_runs' if self.guest else 'fg56_runs'
+        for attempt in range(2):
+            try:
+                self.write_stage='consent'
+                if not self.permitted():return 'access_changed'
+                self.write_stage='connect'
+                with connect() as db:
+                    if attempt:
+                        self.write_stage='reconcile'
+                        existing=db.execute(f"SELECT id FROM {table} WHERE asset=%s AND start=%s AND payload=%s LIMIT 1",
+                            (asset,cut,encoded)).fetchone()
+                        if existing:return existing[0]
+                    self.write_stage='insert'
+                    row=db.execute(f"INSERT INTO {table}(asset,clicked,ready,start,payload,state) VALUES(%s,%s,%s,%s,%s,%s) RETURNING id",
+                        (asset,cut,time.time_ns()//1000000,cut,encoded,state)).fetchone()
+                    if not row or type(row[0]) is not int:raise ValueError('missing receipt')
+                    self.write_stage='commit'
+                return row[0]
+            except Exception as exc:
+                code=getattr(exc,'sqlstate',None) or ''
+                if attempt:raise
+                if self.guest and code=='42P01':
+                    self.write_stage='schema'
+                    if not self.permitted():return 'access_changed'
+                    test_table(create=True)
+                elif (self.write_stage=='consent' or code.startswith('08') or
+                      code in ('40001','40P01','53300','57P01','57P03') or
+                      (not code and isinstance(exc,(psycopg.OperationalError,OSError)))):
+                    time.sleep(.25)
+                else:raise
+
 
 def test_table(create=False):
     with connect() as db:
@@ -92,10 +129,8 @@ class GuestJournal(CloudJournal):
     social_enabled=False
     def __init__(self,allowed=None):self.allowed=allowed
     def db(self):return Connection(guest=True)
-    def record(self,r):
-        if not self.allowed or not self.allowed():
-            return 'access_changed'
-        return super().record(r)
+    guest=True
+    def permitted(self):return bool(self.allowed and self.allowed())
 
 
 def settle_test(**kwargs):
