@@ -145,6 +145,11 @@ body:has(#trade57[open]){overflow:hidden}
 .chart-top label,.chart-top #mask512,.chart-top #archiveMenu{font-size:11px;padding:0 1px}
 .toolbar .asset{padding:0 7px}
 }
+</style><style>
+#setup513 h4{margin:12px 0 6px;color:#efc671}
+#setup513 .detail-row{flex-wrap:wrap;gap:4px}
+#setup513 input{box-sizing:border-box;display:block;width:100%;margin:8px 0;padding:10px;background:#121a25;color:#fafafa;border:1px solid #455568;border-radius:9px;font-size:16px}
+#setup513 p{line-height:1.45;font-size:13px;color:#bec9db}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
@@ -187,7 +192,12 @@ body:has(#trade57[open]){overflow:hidden}
 <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
 <div class="notice" role="status" id="status">Connecting…</div>
 <div class="notice alert" id="warning"></div>
-<details id="pairPanel" hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
+<details hidden id="setup513"><summary id="setupLabel">Level reaction &amp; entry</summary>
+<div class="details-body"><div id="setupBody"></div>
+<h4>My entry · 10× gross</h4>
+<label>Fill price in USDT<input id="fill513" type="text" inputmode="decimal" autocomplete="off" maxlength="14" placeholder="Optional · this device only"></label>
+<div id="fillResult"></div></div></details>
+<details id="pairPanel"  hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
 <details hidden id="evidencePanel"><summary>6h target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
@@ -231,7 +241,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.12.0');
+badge.textContent=badge.textContent.replace('5.6','5.13.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -502,7 +512,58 @@ for(const id of ['tf','horizon']){
    else text('quoteAge', $('horizon').value+' outlook');
  };
 }
+function entry513(){
+ const out=$('fillResult'),raw=$('fill513').value.trim().replace(',','.');
+ out.replaceChildren();
+ if(!raw)return;
+ if(!/^[0-9]{1,8}([.][0-9]{1,4})?$/.test(raw)||Number(raw)<=0){
+   note(out,'Use a positive price without thousands separators.');return;
+ }
+ const p=Number(raw);
+ row(out,'Snapshot vs fill',signed((result.price/p-1)*100));
+ row(out,'LONG +1.09%',money(p*1.0109));
+ row(out,'SHORT −1.09%',money(p*.9891));
+ note(out,'Gross targets only. Fees and funding excluded. The forecast still starts at the snapshot price.');
+}
+$('fill513').oninput=entry513;
+function setup513(r){
+ const box=$('setupBody'),tf=$('tf').value,k=$('horizon').value,w=r.windows512?.[k];
+ $('setup513').hidden=!r.perspective?.price;
+ if($('setup513').hidden)return;
+ box.replaceChildren();
+ function title(v){const el=document.createElement('h4');el.textContent=v;box.append(el)}
+ const groups=r.reaction513||{};
+ const keys=tf==='1h'?['1h']:[tf,'1h'];
+ const events=keys.flatMap(key=>groups[key]?.events||[]);
+ const conflict=new Set(events.filter(e=>e.holds).map(e=>e.side)).size>1;
+ text('setupLabel',conflict?'Level reaction · conflicting signals':events.length?'Level reaction · '+events[0].kind+' & entry':'Level reaction & entry');
+ if(conflict)note(box,'Active reactions point in opposite directions.');
+ for(const key of keys){
+   const g=groups[key];
+   title(key.toUpperCase()+(key==='1h'?' · Levels & patterns':' · Patterns'));
+   if(!g){note(box,'No fresh confirmed data.');continue}
+   row(box,'Candle closed',stamp(new Date(g.at).toISOString()));
+   if(!g.events.length){note(box,'No new reaction on the last closed candle.');continue}
+   for(const e of g.events){
+     row(box,e.source+' · '+e.kind,e.side.toUpperCase()+' scenario');
+     row(box,fmt(e.lo)+' – '+fmt(e.hi),e.holds?'Still beyond zone':'Back inside or through');
+     row(box,'Spot & perp flow',e.flow==='missing'?'Incomplete':e.flow);
+   }
+   for(const venue of ['spot','perp']){
+     const v=g.flows[venue];
+     if(v)row(box,venue==='spot'?'Spot imbalance':'Perp imbalance',signed(v[0])+' → '+signed(v[1]));
+   }
+ }
+ if(events.length)note(box,'Closed candles only. A sweep crossed the zone and closed back. Retests use the next candle. These observations do not change the scores.');
+ if(w&&Number.isInteger(w.long_clean)){
+   title(k.toUpperCase()+' · Target before 0.50% pullback');
+   row(box,'Snapshot price',money(r.price));
+   for(const side of ['long','short'])row(box,side.toUpperCase(),w[side+'_clean']+' / '+w.n+' · unclear '+w[side+'_unclear']);
+   note(box,'All matched periods, including misses. Same-minute ties are unclear. This is not a stop recommendation.');
+ }
+}
 function paintWindow(r){
+ setup513(r);
  const k=$('horizon').value,w=r.windows512?.[k];
  updateAge(r);
  if(k==='6h'&&r.outlook57)summary57(r);
@@ -702,7 +763,7 @@ function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true
  mask='off';
  for(const id of ['tf','horizon']){$(id).disabled=false;for(const o of $(id).options)o.disabled=false}
  text('quoteAge',$('horizon').value+' outlook');
- result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
+ $('fill513').value='';$('fillResult').replaceChildren();result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
  $('dashboard').classList.remove('hasTargets');updateAge(null);text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
  text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose candles and forecast, then run analysis.');
@@ -713,7 +774,7 @@ function render(r){
  panel.hidden=true;
  if(r.dashboard_version!=='4.6')throw Error('inactive');
  $('dashboard').classList.remove('waiting');$('outlook').hidden=true;$('pairPanel').hidden=true;
- result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
+ $('fill513').value='';$('fillResult').replaceChildren();result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
  text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  if(!Number.isFinite(r.price))text('pair',asset+'/USDT · spot ticker unavailable');
  text('price',Number.isFinite(r.price)?'$'+fmt(r.price):'—');text('priceTile',Number.isFinite(r.price)?'$'+fmt(r.price):'—');

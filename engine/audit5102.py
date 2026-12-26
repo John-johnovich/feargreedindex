@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.12.0'
+VERSION='5.13.0'
 HORIZONS=('15m','1','2','4','6')
 LABELS=('15M','1H','2H','4H','6H')
 
@@ -110,6 +110,10 @@ def runs(journal,cmd,before):
         stats=p.get('stats') or {}
         if stats.get('price') and leader_values(stats):
             out.append(f"Ref {stats['price']:,.2f} · 6h touches L {stats['long']['pct']:.1f}% / S {stats['short']['pct']:.1f}% · first {y.get('first') or '—'}")
+        if p.get('reaction513'):
+            labels=[tf+' '+e['source']+' '+e['kind']+' '+e['side']+' '+e['flow']+('' if e['holds'] else ' lost')
+                    for tf,g in p['reaction513'].items() for e in g['events']]
+            out.append((' | '.join(labels) or 'No completed setup')[:170])
         if p.get('skips'):out.append(' | '.join(k+' '+v for k,v in p['skips'].items())[:260])
     if len(rows)>6:out.append(f'Older: {cmd} {rows[5][0]}')
     if not rows:out.append('No saved forecasts.')

@@ -22,11 +22,12 @@ def calculate(app,asset,cut):
         peer=pool.submit(live.load,'ETH' if asset=='BTC' else 'BTC',cut,root=app.dataset_root,retain=True)
         dollar=pool.submit(live.dxy,cut)
         social=None
+        social_diag={}
         social_skip="source disabled"
         if getattr(getattr(app,'forward',None),'social_enabled',False) is True:
             try:
                 from social591 import collect,shadow
-                social=pool.submit(collect,asset,cut)
+                social=pool.submit(collect,asset,cut,diag=social_diag)
                 social_skip='no valid recent snapshot'
             except ImportError:
                 social_skip='social module unavailable'
@@ -99,6 +100,14 @@ def calculate(app,asset,cut):
             extra512('pressure512',lambda m:m.pressure(*price[2][:2]))
         else:trace['pressure512']='stale reference'
         extra512('geometry512',lambda m:{k:m.geometry(v) for k,v in r['candle_chart']['timeframes'].items()})
+        try:
+            from reaction513 import scan
+            result513=scan(r,price[2])
+            if result513:r['reaction513']=result513
+            else:trace['reaction']='stale quote or incomplete bars'
+        except Exception as exc:
+            trace['reaction']=type(exc).__name__
+
 
     if getattr(app,'forward',None):
         if not price or len(price)<3:trace['studies']='missing minute data'
@@ -106,7 +115,7 @@ def calculate(app,asset,cut):
         r['_two5101']=two
         r['_sources57']=sections
         r['_social591']=live.safe(social) if social else None
-        if not r['_social591']:trace['social']=social_skip
+        if not r['_social591']:trace['social']=social_diag.get('reason',social_skip)
         r['_study59']=None
         if price and len(price)>2:
             try:
@@ -147,7 +156,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.12.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.13.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -257,6 +266,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5120'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5130'}}]]})
 
 

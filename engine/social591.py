@@ -8,7 +8,9 @@ ROOT='https://news.finderside.com'
 HOUR=3600000
 
 
-def parse(html, asset, cut):
+def parse(html, asset, cut, diag=None):
+    def reject(reason):
+        if diag is not None:diag['reason']=reason
     if asset not in ('BTC','ETH'):return None
     def stamp(key):
         v=datetime.fromisoformat(re.search('"'+key+'":"([^"]+)"',html)[1])
@@ -16,10 +18,11 @@ def parse(html, asset, cut):
         return int(v.timestamp()*1000)
     published=stamp('datePublished')
     modified=stamp('dateModified')
-    if not cut-90*60000 <= published <= modified <= cut:return None
+    if modified>cut or modified<published:return reject('invalid publication time')
+    if published<cut-90*60000:return reject('older than 90m')
     row=next((x for x in re.findall(r'<tr\b[^>]*>(.*?)</tr>',html,re.S)
               if 'href="/coin/'+asset+'/"' in x and 'text-bull' in x),None)
-    if not row:return None
+    if not row:return reject('asset row missing')
     authors=int(re.search(r'>(\d+) authors?<',row)[1])
     if authors<1:return None
     vals=[int(v) for v in re.findall(r'style="width:(\d+)%"',row)]
@@ -38,15 +41,19 @@ def fetch(url):
         return html.decode('utf8')
 
 
-def collect(asset,cut,get=fetch):
+def collect(asset,cut,get=fetch,diag=None):
     try:
         urls=set(re.findall(r'href="(/\d+-[a-z0-9-]+/)"',get(ROOT+'/')))
+        if not urls:
+            if diag is not None:diag['reason']='index format unavailable'
+            return None
         path=max(urls,key=lambda p:int(p.split('-')[0][1:]))
-        data=parse(get(ROOT+path),asset,cut)
+        data=parse(get(ROOT+path),asset,cut,diag)
         if data:
             data.update(path=path,received=int(time.time()*1000))
         return data
-    except Exception:
+    except Exception as exc:
+        if diag is not None:diag['reason']='fetch or parse '+type(exc).__name__
         return None
 
 

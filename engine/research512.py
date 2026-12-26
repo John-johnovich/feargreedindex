@@ -17,11 +17,19 @@ def curves(rows,f):
         or any(j-i<360 for i,j in zip(idx,idx[1:]))
         or any(b[0]!=rows[0][0]+k*M for k,b in enumerate(rows))):return {}
     out={}
+    adverse={}
+    for i in idx:
+        ref=rows[i-1][4]
+        adverse[i]=dict(long=next((k for k,b in enumerate(rows[i:i+360],1) if b[3]<=ref*.995),361),
+                        short=next((k for k,b in enumerate(rows[i:i+360],1) if b[2]>=ref*1.005),361))
     for label,h in TIMES.items():
         paths=[path(rows[i:i+h],rows[i-1][4]) for i in idx]
         part=dict(n=len(paths),first=dict(Counter(x['first'] for x in paths)))
         for side in ('long','short'):
             part[side]=sum(x[side+'_minute'] is not None for x in paths)
+            hits=[(x[side+'_minute'],adverse[i][side]) for i,x in zip(idx,paths) if x[side+'_minute']]
+            part[side+'_clean']=sum(t<a for t,a in hits)
+            part[side+'_unclear']=sum(t==a for t,a in hits)
             part[side+'_close']=sum(x['direction']==side for x in paths)
         part['both']=sum(bool(x['long_minute'] and x['short_minute']) for x in paths)
         out[label]=part
