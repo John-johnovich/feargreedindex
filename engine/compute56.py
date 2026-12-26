@@ -102,6 +102,13 @@ def calculate(app,asset,cut):
                 trace[key]=type(exc).__name__
         f=r.get('perspective') or {}
         extra512('windows512',lambda m:m.curves(price[2][0],f))
+        try:
+            from adaptive516 import predict as adaptive
+            trial=adaptive(price[2],f,r.get('windows512'))
+            if trial:r['adaptive516']=trial
+            else:trace['adaptive']='stale reference or insufficient aligned data'
+        except Exception as exc:
+            trace['adaptive']=type(exc).__name__
         if not (f.get('delayed') or f.get('minute_proxy')) and f.get('cut')==cut:
             extra512('pressure512',lambda m:m.pressure(*price[2][:2]))
         else:trace['pressure512']='stale reference'
@@ -174,7 +181,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.15.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.16.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -286,6 +293,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5150'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5160'}}]]})
 
 

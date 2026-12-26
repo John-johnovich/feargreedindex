@@ -257,7 +257,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.15.0');
+badge.textContent=badge.textContent.replace('5.6','5.16.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -337,6 +337,25 @@ function showTrade(side){
  if(r.researchAccess){
  const panel=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
  panel.className='research515';head.textContent='Research · model diagnostics';body.className='details-body';panel.append(head,body);card.append(panel);
+ const trial=r.adaptive516;
+ if(trial?.scores?.[key]){
+   const sc=trial.scores[key];
+   const heading=document.createElement('h4');
+   heading.textContent='Adaptive model · '+key.toUpperCase()+' · research only';body.append(heading);
+   row(body,'2h market',trial.regime+' · '+trial.volatility+' volatility');
+   row(body,'Prior checks',String(trial.checks));
+   const pair=values=>percent(values[0]*100,1)+' → '+percent(values[3]*100,1);
+   note(body,'Original → adaptive. Public cards are unchanged.');
+   row(body,side.toUpperCase()+' touch',pair(sc[side]));
+   row(body,'Before 0.50% pullback',pair(sc[side+'_clean']));
+   if(sc.up)row(body,'Close higher',pair(sc.up));
+   const audit=document.createElement('details'),title=document.createElement('summary');
+   title.textContent='Model weights';audit.append(title);body.append(audit);
+   row(audit,'Original', '50%');
+   for(const [k,v] of Object.entries(trial.weights)){
+      row(audit,({history:'History',regime:'Trend & volatility',flows:'Spot & futures',impulse:'Structure & impulse',oi:'Open interest'})[k],percent(v*50,1));
+   }
+ }
  research515(body,r);
  row(body,'Both targets',of(w.both));
  row(body,'Neither target',of(w.first.neither));
