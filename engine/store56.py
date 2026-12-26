@@ -165,6 +165,7 @@ def run(asset,cut,owner,guest_allowed=None):
             app.guest_mode=True
             app.forward=GuestJournal(guest_allowed)
         stage.set("analysis")
+        app.live_positioning=True
         out=calculate(app,asset,cut)
         try:
             with connect() as c:

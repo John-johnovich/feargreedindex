@@ -43,7 +43,14 @@ class Guests:
             redis('DEL',key)
         if not self.ticket(uid):return 'Test log OFF'
         return 'Test log ON · Check the receipt after Run analysis.'
+    def research(self,enable):
+        uid=self.call('guest')['guest']
+        if not uid:return 'No active guest.'
+        if enable:redis('SET',self.name+':research',uid)
+        else:redis('DEL',self.name+':research')
+        return 'Guest research view '+('ON' if enable else 'OFF')+' · Run analysis again.'
     def call(self,op,**kw):
+        if op in ('allow','revoke'):redis('DEL',self.name+':research')
         if op in ('allow','revoke'):redis('DEL',self.name+':opt')
         if op=='allow':redis('SET',self.name,kw['account'])
         elif op=='revoke':redis('DEL',self.name)
@@ -138,6 +145,16 @@ def dispatch(d,headers):
         if account!=owner and guests.call('guest')['guest']!=account:return 401,{}
         if not f:return 502,{}
         if account!=owner and not ticket:r['receipt']=log_state
+        research=account==owner
+        if not research:
+            try:research=str(redis('GET',guests.name+':research') or '')==account
+            except Exception:research=False
+        r['researchAccess']=research
+        if not research:
+            for k in ('receipt_detail','horizons511','intraday','pressure512','behavior515','research','context58'):
+                r.pop(k,None)
+            if isinstance((r.get('assessment') or {}).get('pair'),dict):r['assessment']['pair'].pop('study',None)
+            for group in (r.get('reaction513') or {}).values():group.pop('flows',None)
         return 200,result
     finally:
         try:redis('EVAL',"if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0",1,lock,nonce)

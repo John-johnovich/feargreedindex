@@ -17,7 +17,7 @@ def legacy(app,asset):
 
 def calculate(app,asset,cut):
     if type(cut)!=int or asset not in ('BTC','ETH'):return {'status':'error'}
-    with live.ThreadPoolExecutor(max_workers=4) as pool:
+    with live.ThreadPoolExecutor(max_workers=7) as pool:
         market=pool.submit(live.load,asset,cut,root=app.dataset_root,retain=True)
         peer=pool.submit(live.load,'ETH' if asset=='BTC' else 'BTC',cut,root=app.dataset_root,retain=True)
         dollar=pool.submit(live.dxy,cut)
@@ -31,6 +31,12 @@ def calculate(app,asset,cut):
                 social_skip='no valid recent snapshot'
             except ImportError:
                 social_skip='social module unavailable'
+        sources={}
+        if getattr(app,'live_positioning',False) is True:
+            try:
+                from regime515 import series,PATHS
+                for k in PATHS:sources[k]=pool.submit(series,asset,cut,k)
+            except ImportError:pass
         original=legacy(app,asset)
         price,fx=live.safe(market),live.safe(dollar)
         other=live.safe(peer)
@@ -101,6 +107,16 @@ def calculate(app,asset,cut):
         else:trace['pressure512']='stale reference'
         extra512('geometry512',lambda m:{k:m.geometry(v) for k,v in r['candle_chart']['timeframes'].items()})
         try:
+            from regime515 import observe
+            observed=observe(r,price[2],{k:live.safe(job) for k,job in sources.items()})
+            if observed:
+                r['behavior515']=observed
+                missing=[k for k in sources if k not in observed['positioning']]
+                if missing:trace['positioning']='missing or stale '+','.join(missing)
+            else:trace['behavior']='stale reference'
+        except Exception as exc:
+            trace['behavior']=type(exc).__name__
+        try:
             from reaction513 import scan
             result513=scan(r,price[2])
             if result513:r['reaction513']=result513
@@ -115,6 +131,8 @@ def calculate(app,asset,cut):
         r['_two5101']=two
         r['_sources57']=sections
         r['_social591']=live.safe(social) if social else None
+        if isinstance(r['_social591'],dict) and r.get('behavior515'):
+            r['behavior515']['social']={k:r['_social591'][k] for k in ('net_pp','authors','published') if k in r['_social591']}
         if not r['_social591']:trace['social']=social_diag.get('reason',social_skip)
         r['_study59']=None
         if price and len(price)>2:
@@ -156,7 +174,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.13.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.15.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -226,7 +244,7 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=uid,text=text)
     if cmd=='/id':
         return reply(f'Your Telegram ID: {uid}')
-    if cmd not in ('/start','/journal','/allow','/guest','/revoke','/runs','/guestjournal','/guestruns','/journal_on','/journal_off','/journal_status'):return
+    if cmd not in ('/research_on','/research_off','/start','/journal','/allow','/guest','/revoke','/runs','/guestjournal','/guestruns','/journal_on','/journal_off','/journal_status'):return
     guest_info=('Optional test log for the owner: asset, time, market inputs, forecasts and outcomes. '
                 'No account ID in the forecast table. /journal_on to opt in, /journal_off to stop future logging. '
                 'Earlier records remain. /journal_status to check.')
@@ -239,6 +257,8 @@ def handle_message(api,app,owner,url,m,bridge=None):
             if cmd!='/start':return reply('Owner only.')
         elif cmd in ('/journal_on','/journal_off','/journal_status'):
             return reply('Only the test account can change its consent.')
+        elif cmd in ('/research_on','/research_off'):
+            return reply(bridge.research(cmd=='/research_on'))
         elif cmd in ('/allow','/guest','/revoke'):
             params={}
             if cmd=='/allow':
@@ -266,6 +286,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5130'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5150'}}]]})
 
 

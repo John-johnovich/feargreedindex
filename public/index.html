@@ -150,6 +150,17 @@ body:has(#trade57[open]){overflow:hidden}
 #setup513 .detail-row{flex-wrap:wrap;gap:4px}
 #setup513 input{box-sizing:border-box;display:block;width:100%;margin:8px 0;padding:10px;background:#121a25;color:#fafafa;border:1px solid #455568;border-radius:9px;font-size:16px}
 #setup513 p{line-height:1.45;font-size:13px;color:#bec9db}
+</style><style>
+#status:empty,#signalNote:empty,#warning:empty,#chartNote:empty{display:none}
+#body57 .research515{margin-top:14px;background:#121b29}
+#body57 .research515 summary{color:#f2ca80;font-size:14px}
+#body57 .research515 .detail-row{font-size:13px}
+#body57 .lead515{font-size:15px;color:#fafafa;line-height:1.4}
+#body57 .detail-row{gap:6px}
+#body57 .detail-row b{font-variant-numeric:tabular-nums}
+#outlook span{min-width:0}
+#outlook b{font-variant-numeric:tabular-nums}
+#targetLine{display:none!important}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
@@ -179,7 +190,7 @@ body:has(#trade57[open]){overflow:hidden}
 <div class="chart-note" id="chartNote">Run analysis to load market candles.</div>
 </div>
 <div id="outlook" hidden></div><div class="direction"><button class="dir" id="longCard" aria-label="LONG historical target evidence"><span class="round"><svg class="ico"><use href="#up"/></svg></span><span><strong>LONG</strong><span class="percent" id="longValue">—</span><small id="longHint">Not calculated</small></span></button><button class="dir short" id="shortCard" aria-label="SHORT historical target evidence"><span class="round"><svg class="ico"><use href="#down"/></svg></span><span><strong>SHORT</strong><span class="percent" id="shortValue">—</span><small id="shortHint">Not calculated</small></span></button></div>
-<div class="research-caption"><span id="conclusion">Choose candles and forecast, then run analysis.</span><button hidden id="detailsBtn" class="link">Details ›</button></div>
+<div class="research-caption"><span id="conclusion">Choose candles and forecast, then run analysis.</span><button hidden id="detailsBtn" class="link">Research ›</button></div>
 <div id="signalNote"></div><div id="contextLine"></div><div class="grid" id="tiles">
 <div class="tile" hidden><i class="gold"><svg class="ico"><use href="#coin"/></svg></i><div><span id="priceLabel">BTC Price</span><b id="priceTile">—</b></div></div>
 <div class="tile" hidden><i class="green"><svg class="ico"><use href="#target"/></svg></i><div><span>Target ROI</span><b id="targetTile">—</b><em id="targetMeta"></em></div></div>
@@ -231,7 +242,12 @@ async function fetchResult(name){
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
 const percent=(n,d=2)=>Number.isFinite(n)?fmt(n,d)+'%':'—';
 const signed=(n,d=2)=>Number.isFinite(n)?(n>0?'+':'')+percent(n,d):'—';
-const stamp=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toISOString().slice(0,16).replace('T',' ')+' UTC':'—';
+function stamp(x){
+ const d=new Date(x);
+ if(!x||!Number.isFinite(+d))return '—';
+ const two=n=>String(n).padStart(2,'0');
+ return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+':'+two(d.getMinutes());
+}
 const t=x=>Date.parse(x);
 function text(id,val){$(id).textContent=val}
 function svg(tag,attr={},label){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attr))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;return n}
@@ -241,7 +257,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.13.0');
+badge.textContent=badge.textContent.replace('5.6','5.15.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -255,40 +271,30 @@ function updateAge(r){
  text('age57',old?'Snapshot from '+age+' ago. Run again for current data.':'');
  return old;
 }
-function momentum58(r){
- const c=r.context58;
- if(!c?.live)return '';
- const [a,b]=c.moves,side=c.lead.toUpperCase();
- if(c.state==='opposed')return (a>0?'Price rising':'Price falling')+' over 15m and 1h. '+side+' leads in 6h touches.';
- if(c.checked===r.perspective.samples&&c.same&&['short','long'].includes(c.lead)&&
-    c.hits[c.lead]<c.hits[c.lead==='long'?'short':'long'])
-   return side+' leads overall. The '+c.same+' matching 15m / 1h cases lean the other way.';
- if(c.state==='mixed')return '15m '+signed(a)+' · 1h '+signed(b)+' · '+side+' leads in 6h touches.';
- if(c.checked===r.perspective.samples&&2*c.same<c.checked)return 'Only '+c.same+' of '+c.checked+' matches share both price directions.';
- if(c.flow?.state==='split')return 'Spot and perpetual flows disagree over 15m.';
- if(c.state==='aligned'&&['long','short'].includes(c.flow?.state)&&c.flow.state!==c.lead)
-   return 'Both 15m flows oppose the '+side+' target lead.';
- return '';
+function describeWindow(w,side){
+ const missed=w.first.neither||0;
+ if(missed>w.n/2)return 'Neither target was reached in '+missed+' of '+w.n+' similar periods.';
+ const other=side==='long'?'short':'long';
+ if(w[side]>w[other]&&w[side+'_close']<w[other+'_close'])return 'This target was touched more often, but closes favored the other side.';
+ if(w[side]<w[other])return 'The opposite target was reached more often.';
+ if((w.first[side]||0)>(w.first[other]||0))return 'This target was reached first more often.';
+ return 'No clear advantage in the order of target hits.';
 }
-function summary57(r){
- const o=r.outlook57,box=$('outlook'),d=o.direction,v=o.sides[d];
-
- box.replaceChildren();
- const values=[['6h close',o.weak?'Split':d.toUpperCase()],['Entry',o.weak?'—':v.entry],['Risk',o.weak?'—':v.risk]];
-
- for(const [label,value] of values){
-   const cell=document.createElement('span'),b=document.createElement('b');
-   cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
+function research515(box,r){
+ const b=r.behavior515||{},flow=b.flow,positions=b.positioning||{};
+ if(flow){
+   row(box,'Two 15m periods',flow.state);
+   for(const [i,label] of ['Spot imbalance','Perp imbalance','Price change'].entries())
+     row(box,label,flow.blocks.map(x=>signed(x[i])).join(' → '));
  }
- box.hidden=false;
- const hist=o.history.resistance||o.history.support;
- let line=o.weak?'6h closes are nearly even. Tap either side for its risks.':
-   (r.assessment.votes.conflict?'6h close and target signals disagree.':v.risks[0])||(hist?'Historical '+(o.history.resistance?'resistance ':'support ')+percent(hist.distance)+' away.':'Close, touches and first hit agree.');
- const h=r.horizons511||{};
- const split=(h['2h']-.5)*(h['6h']-.5)<-1e-10;
- const arrows=h['2h']>.5?'2h ↑ / 6h ↓':'2h ↓ / 6h ↑';
- text('signalNote',split?arrows+' · Close estimates disagree.':momentum58(r)||line);
- text('contextLine','');
+ for(const [key,label] of [['top','Top accounts'],['crowd','All accounts'],['positions','Top positions']]){
+   const v=positions[key];
+   row(box,label+' · long share',v?percent(v.long,1)+' ('+(v.change>0?'+':'')+fmt(v.change,1)+' pp in 30m)':'Unavailable');
+ }
+ if(Number.isFinite(positions.gap))row(box,'Top minus all accounts',fmt(positions.gap,1)+' pp');
+ const social=b.social;
+ row(box,'X · bullish minus bearish',Number.isFinite(social?.net_pp)?social.net_pp+' pp · '+social.authors+' authors':'Unavailable');
+ if(r.receipt)row(box,'Journal',r.receipt.replaceAll('_',' '));
 }
 function intradayRows(box,x,side){
  if(!x?.n)return;
@@ -308,30 +314,37 @@ function intradayRows(box,x,side){
  (!x.inputs.includes('oi')?' OI unavailable.':''));
 }
 function showTrade(side){
- const r=result,o=r?.outlook57;
- if(!o){if(r?.perspective?.samples)showDetails('evidencePanel');return}
- const v=o.sides[side],f=r.perspective,a=r.assessment,p=a.paths?.[side],data=f[side],body=$('body57');
- updateAge(r);
- body.replaceChildren();
- text('title57',r.asset+' · '+side.toUpperCase()+' outlook');
+ const r=result,o=r?.outlook57,f=r?.perspective;
+ if(!f?.samples)return;
+ const key=$('horizon').value,pressure=r.pressure512,data=f[side],v=o?.sides?.[side],p=r.assessment?.paths?.[side];
+ const w=r.windows512?.[key]||{n:f.samples,long:f.long.hits,short:f.short.hits,long_close:f.long.direction,short_close:f.short.direction,first:{long:f.long.first,short:f.short.first,neither:f.neither},both:f.both};
+ const card=$('body57');card.replaceChildren();updateAge(r);
+ text('title57',r.asset+' · '+side.toUpperCase()+' · '+key.toUpperCase());
  $('title57').style.color=colors57[side.toUpperCase()];
- row(body,'Reference price',money(f.price));
- const key=$('horizon').value,w=r.windows512?.[key],pressure=r.pressure512;
- if(w){
-   row(body,key+' · touches',w[side]+' / '+w.n);
-   row(body,key+' · closed '+(side==='long'?'higher':'lower'),w[side+'_close']+' / '+w.n);
-   row(body,key+' · hit first',(w.first[side]||0)+' / '+w.n);
-   row(body,'Both / neither / order unclear',[w.both,w.first.neither||0,w.first.ambiguous||0].join(' / '));
- }
+ const intro=document.createElement('p');intro.className='lead515';intro.textContent=describeWindow(w,side);card.append(intro);
+ const of=n=>(n||0)+' of '+w.n;
+ row(card,'Analysis price',money(f.price));
+ row(card,'Target '+(side==='long'?'+':'−')+'1.09%',money(r.market_context.targets[side]));
+ row(card,'Reached target',of(w[side]));
+ row(card,'Reached this target first',of(w.first[side]));
+ row(card,side==='long'?'Closed higher':'Closed lower',of(w[side+'_close']));
+ if(Number.isInteger(w[side+'_clean']))row(card,'Target before 0.50% pullback',of(w[side+'_clean']));
+ if(w[side+'_unclear'])row(card,'Order unclear vs pullback',of(w[side+'_unclear']));
+ if(w.first.ambiguous)row(card,'First target unclear',of(w.first.ambiguous));
+ if(v?.obstacle)row(card,'On the way · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge));
+ if(key==='6h'&&v)row(card,'Entry / risk',v.entry+' / '+v.risk);
+ note(card,'Historical matches. Both targets can be reached. Costs excluded.');
+ if(r.researchAccess){
+ const panel=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
+ panel.className='research515';head.textContent='Research · model diagnostics';body.className='details-body';panel.append(head,body);card.append(panel);
+ research515(body,r);
+ row(body,'Both targets',of(w.both));
+ row(body,'Neither target',of(w.first.neither));
  if(pressure){
    row(body,'30m flow · spot / perp',signed(pressure.spot)+' / '+signed(pressure.perp));
    row(body,'30m price · '+stamp(new Date(pressure.end).toISOString()),signed(pressure.move));
    if(pressure.side)note(body,'Strong '+pressure.side+' flow without matching price movement. Research only.');
  }
- row(body,'Target · '+key,money(r.market_context.targets[side]));
- row(body,'Gross ROI · 10×','10.9%');
- note(body,'6h assessment');row(body,'Entry quality',v.entry);
- row(body,'Risk',v.risk);
  const h=r.horizons511||{};
  if(Object.keys(h).length){
    const heading=document.createElement('h4');
@@ -349,7 +362,7 @@ function showTrade(side){
    if(c.checked===f.samples&&c.same)row(body,'Subset touches · LONG / SHORT',c.hits.long+' / '+c.hits.short+' of '+c.same);
    if(c.flow){
       const flow=c.flow;
-      row(body,'Spot / perp · 15m to '+new Date(flow.end).toISOString().slice(11,16)+' UTC',signed(flow.spot,1)+' / '+signed(flow.perp,1));
+      row(body,'Spot / perp · 15m to '+stamp(flow.end).slice(11),signed(flow.spot,1)+' / '+signed(flow.perp,1));
       const label={split:'Opposing flows',weak:'Below typical strength',limited:'Limited history',long:'Net buying',short:'Net selling'}[flow.state];
       if(label)row(body,'Taker imbalance',label);
    }
@@ -357,7 +370,7 @@ function showTrade(side){
       note(body,'Both recent moves oppose this side. A target touch can follow a reversal.');
    if(c.checked===f.samples&&2*c.same<c.checked)note(body,'Fewer than half the matches share both recent price directions.');
  }
- if(v.obstacle)row(body,'Before target · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge)+' · '+percent(v.obstacle.distance));
+ if(v){
  for(const [role,z] of Object.entries(o.history)){
     row(body,'Historical '+role,money(z.low)+(z.high!==z.low?' – '+money(z.high):''));
     row(body,'Distance to '+role,percent(z.distance)+(z.reference_only?' · reference':''));
@@ -372,9 +385,10 @@ function showTrade(side){
    const h=document.createElement('strong');h.textContent=heading;body.append(h);
    for(const s of items)note(body,s);
  }
- note(body,'Experimental grades. A level within 0.50%, an opposing close lead or more pullbacks first can flag a poor entry. Fees and funding excluded.');
+ }
+ }
  if(!trade.open)trade.showModal();
- body.scrollTop=0;
+ card.scrollTop=0;
 }
 $('close57').onclick=()=>trade.close();
 let touchY=null;
@@ -392,7 +406,7 @@ function fitSnapshot(){
  if(!Number.isFinite(h)||!$('shortCard').getBoundingClientRect)return;
  const bottom=$('shortCard').getBoundingClientRect().bottom+window.scrollY;
  const room=h-bottom-12-(tg?.contentSafeAreaInset?.bottom||0);
- const next=window.innerWidth<=600?Math.max(210,Math.min(310,Math.floor(mobileHeight+room))):310;
+ const next=window.innerWidth<=600?Math.max(246,Math.min(310,Math.floor(mobileHeight+room))):310;
  if(next!==mobileHeight){mobileHeight=next;draw()}
 }
 function scheduleFit(){
@@ -445,7 +459,7 @@ function archiveMenu(){
  const toggle=$('levelsToggle');
  action(body,toggle.checked?'Hide author levels':'Show author levels',()=>{toggle.checked=!toggle.checked;pinned=null;draw();panel.hidden=true});
  if(pinned)action(body,'Restore nearest levels',()=>{pinned=null;draw();panel.hidden=true});
- note(body,'H? means unverified. Select a level to see its history or fit it on the chart.');
+ 
  listLevels(body,result.author_levels.levels)
 }
 $('archiveMenu').onclick=archiveMenu;
@@ -455,7 +469,7 @@ function inspectLevel({l,z,price}){
  if(result.market_context?.reference)line('From reference',signed(100*(price/result.market_context.reference-1)));
  if(z){
   line('Calculated zone',fmt(z.low)+' – '+fmt(z.high));
-  line('Confirmed pivots',z.touches);line('Confirmed',stamp(z.confirmed));note(body,'Current level extended across the chart. Tests start after confirmation.');
+  line('Confirmed pivots',z.touches);line('Confirmed',stamp(z.confirmed));if(result.researchAccess)note(body,'Current level extended across the chart. Tests start after confirmation.');
  }
  if(z?.activity){
    line('Zone retests · after confirmation',z.activity.tests);
@@ -465,7 +479,7 @@ function inspectLevel({l,z,price}){
    if(z.activity.last)line('Last test · bar open',stamp(z.activity.last));
  }
  if(!l){
-   note(body,'Closed 1H bars · ±0.10% tolerance. Two closes beyond 0.25% reset the count. Outcomes use the second close after a test.');
+   if(result.researchAccess)note(body,'Closed 1H bars · ±0.10% tolerance. Two closes beyond 0.25% reset the count. Outcomes use the second close after a test.');
    return
  }
  const a=l.activity;
@@ -473,7 +487,7 @@ function inspectLevel({l,z,price}){
  line('Original role',String(l.role||'unknown').replaceAll('_',' '));
  line('Source',(['BingX','Bybit','Binance'].find(v=>v.toLowerCase()===l.venue?.toLowerCase())||'Archive')+' · '+l.original_currency);
  line('Published',stamp(l.published_at));
- if(!l.forecasts?.length)note(body,'No linked forecast in this view.');
+ 
  action(body,pinned===l?'Restore nearest levels':'Fit this level on chart',()=>{
    pinned=pinned===l?null:l;$('levelsToggle').checked=true;preparePan();panel.hidden=true;$('chartPanel').scrollIntoView({block:'nearest'})
  });
@@ -488,7 +502,7 @@ function inspectLevel({l,z,price}){
     if(a.reaction!=null)line('Median reaction · 2 bars',signed(a.reaction));
     line('Last test · bar open',stamp(a.last));
    }
-   note(body,'Binance perpetual · ±0.10% tolerance. Two closes beyond 0.25% reset the count. Positive reaction means a move back toward the approach side. Tests measure activity only.');
+   if(result.researchAccess)note(body,'Binance perpetual · ±0.10% tolerance. Two closes beyond 0.25% reset the count. Positive reaction means a move back toward the approach side. Tests measure activity only.');
  }else note(body,'Too few eligible closed hours to count tests.');
  if(l.forecasts?.length){
   note(body,'Forecasts in the same publication · original conditions may apply');
@@ -523,7 +537,7 @@ function entry513(){
  row(out,'Snapshot vs fill',signed((result.price/p-1)*100));
  row(out,'LONG +1.09%',money(p*1.0109));
  row(out,'SHORT −1.09%',money(p*.9891));
- note(out,'Gross targets only. Fees and funding excluded. The forecast still starts at the snapshot price.');
+ note(out,'Before fees and funding. Forecast unchanged.');
 }
 $('fill513').oninput=entry513;
 function setup513(r){
@@ -542,20 +556,20 @@ function setup513(r){
    const g=groups[key];
    title(key.toUpperCase()+(key==='1h'?' · Levels & patterns':' · Patterns'));
    if(!g){note(box,'No fresh confirmed data.');continue}
-   row(box,'Candle closed',stamp(new Date(g.at).toISOString()));
+   if(r.researchAccess)row(box,'Candle closed',stamp(g.at));
    if(!g.events.length){note(box,'No new reaction on the last closed candle.');continue}
    for(const e of g.events){
      row(box,e.source+' · '+e.kind,e.side.toUpperCase()+' scenario');
      row(box,fmt(e.lo)+' – '+fmt(e.hi),e.holds?'Still beyond zone':'Back inside or through');
-     row(box,'Spot & perp flow',e.flow==='missing'?'Incomplete':e.flow);
+     row(box,'Trading flow',({aligned:'Supports the move',reversal:'Turned in favor',opposed:'Against the move',mixed:'Mixed',missing:'Incomplete'})[e.flow]||'Unavailable');
    }
    for(const venue of ['spot','perp']){
-     const v=g.flows[venue];
-     if(v)row(box,venue==='spot'?'Spot imbalance':'Perp imbalance',signed(v[0])+' → '+signed(v[1]));
+     const v=g.flows?.[venue];
+     if(v&&r.researchAccess)row(box,venue==='spot'?'Spot imbalance':'Perp imbalance',signed(v[0])+' → '+signed(v[1]));
    }
  }
- if(events.length)note(box,'Closed candles only. A sweep crossed the zone and closed back. Retests use the next candle. These observations do not change the scores.');
- if(w&&Number.isInteger(w.long_clean)){
+ if(events.length&&r.researchAccess)note(box,'Closed candles only. A sweep crossed the zone and closed back. Retests use the next candle. These observations do not change the scores.');
+ if(r.researchAccess&&w&&Number.isInteger(w.long_clean)){
    title(k.toUpperCase()+' · Target before 0.50% pullback');
    row(box,'Snapshot price',money(r.price));
    for(const side of ['long','short'])row(box,side.toUpperCase(),w[side+'_clean']+' / '+w.n+' · unclear '+w[side+'_unclear']);
@@ -566,19 +580,25 @@ function paintWindow(r){
  setup513(r);
  const k=$('horizon').value,w=r.windows512?.[k];
  updateAge(r);
- if(k==='6h'&&r.outlook57)summary57(r);
- if(!w)return;
+ text('contextLine','');
+ if(!w){if(r.perspective?.samples)text('conclusion','6h target hits · '+r.perspective.samples+' historical matches');return;}
  for(const side of ['long','short'])text(side+'Value',percent(100*w[side]/w.n,1));
- text('conclusion',k+' touches · '+w.n+' matches · uncalibrated');
- if(k==='6h'&&r.outlook57)return;
+ text('conclusion',k+' target hits · '+w.n+' historical matches');
  const box=$('outlook');box.replaceChildren();box.hidden=false;
- const lean=w.long_close===w.short_close?'Split':w.long_close>w.short_close?'LONG':'SHORT';
- for(const [label,value] of [[k+' close',lean],['First L / S',(w.first.long||0)+' / '+(w.first.short||0)],['Neither',(w.first.neither||0)+' / '+w.n]]){
-    const cell=document.createElement('span'),b=document.createElement('b');
-    cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
+ const higher=w.long_close-w.short_close;
+ const first=(w.first.long||0)-(w.first.short||0);
+ const lead=(n,tie)=>n>0?'LONG':n<0?'SHORT':tie;
+ const unclear=Math.abs(first)<=(w.first.ambiguous||0);
+ const grade=r.outlook57;
+ const values=k==='6h'&&grade?[[k+' close',grade.weak?'Split':grade.direction.toUpperCase()],['Entry',grade.weak?'—':grade.sides[grade.direction].entry],['Risk',grade.weak?'—':grade.sides[grade.direction].risk]]:
+ [[k+' close',higher>0?'Higher':higher<0?'Lower':'Even'],['First target',unclear?'Split':lead(first,'Split')],['Neither hit',percent(100*(w.first.neither||0)/w.n,0)]];
+ for(const [label,value] of values){
+   const cell=document.createElement('span'),b=document.createElement('b');
+   cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
  }
- text('signalNote',w.first.neither>w.n/2?'Neither target reached in most '+k+' matches.':
-   (w.long-w.short)*(w.long_close-w.short_close)<0?'Closes and target touches disagree.':'First hit counts exclude unclear order.');
+ text('signalNote',(w.first.neither||0)>w.n/2?'Most matches stayed within ±1.09%.':
+   higher*first<0&&!unclear?'Closing direction and first target disagree.':
+   w.long===w.short?'Both targets were reached equally often.':'');
 }
 $('mask512').onclick=()=>{
  const data=result.geometry512?.[$('tf').value]||{};
@@ -592,7 +612,7 @@ $('mask512').onclick=()=>{
    row(body,'Swing',fmt(data.fib.start)+' → '+fmt(data.fib.end));
    for(const [k,v] of data.fib.lines)row(body,percent(k*100,1),fmt(v));
  }else note(body,'No qualifying swing.');
- note(body,'Up to 48 closed candles. Visual study only. Scores are unchanged.');
+
 };
 $('zoom').onchange=preparePan;$('pan').oninput=draw;$('levelsToggle').onchange=draw;$('targetsToggle').onchange=draw;$('zonesToggle').onchange=draw;
 function draw(){
@@ -646,6 +666,8 @@ function draw(){
  const priceLabel=price=>fmt(price,price>=100000?0:1);
  const axis=[fmt(high,0),fmt(low,0)];
  for(const v of selected)axis.push(priceLabel(v.price));
+ if(latest&&ctx.reference)axis.push(fmt(ctx.reference));
+ if(targets)axis.push(fmt(Number(targets.long)),fmt(Number(targets.short)));
  const gutter=mobile?Math.max(44,Math.ceil(Math.max(...axis.map(a=>measure.measureText(a).width)))+12):104;
  const R=W-gutter, x=ts=>X+(ts-start)/span*(R-X);
  const y=p=>B-(p-low)/(high-low)*(B-Y), maxv=Math.max(...view.map(c=>c.volume),1);
@@ -659,11 +681,15 @@ function draw(){
    overlayGroup.append(svg('line',{x1:from,x2:R,y1:yy,y2:yy,stroke:color,'stroke-width':1.5,'stroke-dasharray':dash}));
    if(label)labels.push({yy,label,color});
  }
- if(latest&&ctx.reference&&(targets||zones.length||archive.length))mark(ctx.reference,'','#d6dce6','2 4');
- if(targets){
-   mark(Number(targets.long),'','#6fe8b6','3 5',X);
-   mark(Number(targets.short),'','#ff929f','3 5',X);
+ function priceTag(value,color,dash,caption){
+   mark(value,'',color,dash);
+   labels.push({yy:y(value),label:fmt(value),color,caption,quote:true});
  }
+ if(targets){
+   priceTag(Number(targets.long),'#75f3c6','5 4','+1.09%');
+   priceTag(Number(targets.short),'#ff94a1','5 4','−1.09%');
+ }
+ if(latest&&ctx.reference)priceTag(ctx.reference,'#eef3fc','2 4','');
  for(const item of selected){
    const {l,z,price}=item, above=price>high,below=price<low;
    const color=z?(z.role==='support'?'#54d8a3':'#ff8091'):'#90caff';
@@ -710,32 +736,28 @@ function draw(){
  const ticks=mobile?2:4;
  for(let i=0;i<ticks;i++){
    const ts=i===ticks-1?(view.at(-1).forming?t(data.as_of):candleEnd):t(view[Math.floor(view.length*i/(ticks-1))].time);
-   add('text',{x:X+(R-X)*i/(ticks-1),y:T,fill:'#adbbcc','font-size':11,'text-anchor':!i?'start':i===ticks-1?'end':'middle'},new Date(ts).toISOString().slice(5,16).replace('T',' '));
+   add('text',{x:X+(R-X)*i/(ticks-1),y:T,fill:'#adbbcc','font-size':11,'text-anchor':!i?'start':i===ticks-1?'end':'middle'},stamp(ts).slice(5));
  }
- // Targets have their own lane. Price coordinates always stay on the true scale.
- if(targets){
-   for(const [key,color] of [['long','#75f3c6'],['short','#ff94a1']]){
-     const yy=y(Number(targets[key])), top=key==='long';
-     const blocked=pos=>view.some(c=>x(t(c.time))<X+45&&y(c.high)<pos+10&&y(c.low)>pos-10);
-     let ty=Math.min(B-8,Math.max(Y+8,yy+(top?-10:10)));
-     if(blocked(ty)||Math.abs(y(Number(targets.long))-y(Number(targets.short)))<18){
-       add('path',{d:'M'+X+' '+(yy-4)+' l6 4 -6 4Z',fill:color});continue
-     }
-     add('rect',{x:X,y:ty-8,width:43,height:16,rx:4,fill:'#101823',stroke:color});
-     add('text',{x:X+21,y:ty+4,'text-anchor':'middle',fill:color,'font-size':10,'font-weight':700},key.toUpperCase());
-   }
- }
+ // Only labels move. The right-hand connectors preserve the exact prices.
  labels.sort((a,b)=>a.yy-b.yy);
- let next=Y+14;
- for(const p of labels){p.at=Math.max(next,p.yy);next=p.at+46}
- next=B-14;
- for(const p of [...labels].reverse()){p.at=Math.min(next,p.at);next=p.at-46}
+ const half=p=>p.quote?(p.caption?14:10):22;
+ let next=Y;
+ for(const p of labels){p.at=Math.max(next+half(p),p.yy);next=p.at+half(p)+1}
+ next=B;
+ for(const p of [...labels].reverse()){p.at=Math.min(next-half(p),p.at);next=p.at-half(p)-1}
  for(let i=0;i<=4;i++){
    const price=high-(high-low)*i/4, yy=y(price);
    if(labels.every(p=>Math.abs(p.at-yy)>24))add('text',{x:R+(mobile?6:9),y:yy+4,fill:'#9eabb7','font-size':11},fmt(price,0));
  }
  for(const p of labels){
    if(!p.outside)add('path',{d:'M'+R+' '+p.yy+' L'+(R+7)+' '+p.at,stroke:p.color,fill:'none'});
+   if(p.quote){
+     const right=R+7;
+     if(!p.caption)add('rect',{x:right-1,y:p.at-9,width:W-right,height:18,rx:3,fill:'#e3eaf5'});
+     add('text',{x:right+1,y:p.at+(p.caption?-1:4),'font-size':11,'font-weight':600,fill:p.caption?p.color:'#111923','data-price':p.caption||'reference'},p.label);
+     if(p.caption)add('text',{x:right+1,y:p.at+11,'font-size':10,fill:p.color},p.caption);
+     continue;
+   }
    const tag=action($('levelTags'),p.label,()=>inspectLevel(p.item));
    Object.assign(tag.style,{top:(p.at-22)+'px',width:(W-R-5)+'px',color:p.color});
    if(p.secondary){const second=document.createElement('small');second.textContent=p.secondary;if(mobile){second.style.color=p.color;second.style.maxWidth='100%';second.style.lineHeight='13px';second.style.whiteSpace='normal'}
@@ -793,7 +815,7 @@ function render(r){
  text('pair',asset+'/USDT · '+(f?'Binance perpetual':'Spot snapshot'));
  const quoteTime=new Date(f?.stamp??r.ticker_time);
  const validTime=Number.isFinite(quoteTime.getTime());
- text('snapshotAt',validTime?quoteTime.toLocaleString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(',','')+' UTC':'—');
+ text('snapshotAt',validTime?quoteTime.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(',',''):'—');
  $('snapshotAt').title=validTime?quoteTime.toISOString():'';
  $('dashboard').classList.toggle('hasTargets',!!(n&&ctx.targets));
  text('priceLabel','15m move');text('priceTile',signed(f?.move15));
@@ -807,7 +829,7 @@ function render(r){
    $(side+'Card').disabled=!n;
  }
  const warnings=[];
- if(n&&!r.assessment?.pair)warnings.push('No synchronized BTC / ETH comparison.');
+ 
  if(!f)warnings.push('Request-time futures data unavailable. Context only.');
  if(f?.minute_proxy)warnings.push('Using last minute close. No verified trade in this minute.');
  if(f?.delayed&&!f.minute_proxy)warnings.push('Delayed reference price.');
@@ -845,9 +867,9 @@ function render(r){
          sideName(votes.hits)+' touched more often';
        text('outlook',direction+' · '+summary);
        $('outlook').hidden=false;
-       if(votes.conflict)warnings.push('Close, touch and first-hit counts do not all agree.');
-       if(votes.gaps.direction===1)warnings.push('Only one case separates higher and lower closes.');
-       if(votes.first_order_uncertain&&f.ambiguous)warnings.push('Intraminute order can affect the first-hit comparison.');
+      
+       
+       
        row(e,'Most frequent first hit',votes.first_order_uncertain&&f.ambiguous?'Unclear':sideName(votes.first));
     }
     for(const side of ['long','short']){
@@ -870,10 +892,10 @@ function render(r){
            row(box,key+' · close / touches',label(v.direction)+' / '+sideName(v.hits)+(v.gaps.hits===1?' (by 1)':''));
        }
        if(Number.isFinite(pair.correlation))row(box,'Hourly returns · '+pair.hours+'h correlation',fmt(pair.correlation,2));
-       if(pair.close==='opposite')warnings.push('BTC and ETH close estimates diverge.');
+       if(pair.close==='opposite')note(box,'BTC and ETH 6h close estimates diverge.');
        if(pair.touch==='opposite'&&pair.close==='same')note(box,'Target counts favor opposite sides, but the closing direction agrees.');
        const study=pair.study;
-       if(study){
+       if(study&&r.researchAccess){
           row(box,'Similar splits · 6h windows',study.matched+' / '+study.tested);
           if(study.matched)row(box,'Actual opposite closes',study.opposite_closes+' / '+study.matched);
           if(study.exact)row(box,'Exact sides · opposite closes',study.exact_split+' / '+study.exact);
@@ -885,7 +907,7 @@ function render(r){
     }
  }
  else text('conclusion','Futures estimate unavailable');
- $('evidencePanel').hidden=$('detailsBtn').hidden=!n;
+ $('evidencePanel').hidden=$('detailsBtn').hidden=!n||!r.researchAccess;
  for(const z of ctx.zones||[])row(details,z.role==='support'?'Support':'Resistance',fmt(z.low)+' – '+fmt(z.high));
  for(const [k,v] of Object.entries(ctx.flows||{}))if(Number.isFinite(v.quote_delta))row(details,(k==='spot'?'Spot':'Perp')+' CVD · 6h closed',fmt(v.quote_delta,0)+' USDT');
  $('contextPanel').hidden=!details.children.length;
@@ -893,7 +915,7 @@ function render(r){
  listLevels(levels,lines);
  if(lines.length)note(levels,'Historical levels may refer to other contracts.');
  const old=r.research;
- m.parentElement.hidden=old?.status!=='computed';
+ m.parentElement.hidden=!r.researchAccess||old?.status!=='computed';
  if(old?.status==='computed'){
    row(m,'Previous hourly close · LONG / SHORT',percent(old.sides.long.frequency_pct,1)+' / '+percent(old.sides.short.frequency_pct,1));
    note(m,'Separate hourly sample. Excluded from the current estimate.');
@@ -930,9 +952,9 @@ async function runAnalysis(event){
    if(answer.status==='done'&&answer.result?.pilot!=='5.6')throw new PilotError('Reopen the Mini App to update.');
    if(answer.status!=='done'||answer.result?.asset!==asset)throw new PilotError('Analysis could not be completed.');
    render(answer.result);
-   const receipts={saved:'Forecast saved',off:'Test log off · /journal_on to opt in',access_changed:'Not saved · consent changed',consent_unavailable:'Not saved · consent check failed',write_failed:'Not saved · journal write failed'};
-   const why=answer.result.receipt_detail;
-   text('status',why?'Save unconfirmed · '+why:(receipts[answer.result.receipt]||'Forecast save unconfirmed'))
+   const receipts={saved:'',off:'',access_changed:'Not saved · consent changed',consent_unavailable:'Not saved · consent check failed',write_failed:'Not saved · journal write failed'};
+   const why=answer.result.researchAccess&&answer.result.receipt_detail;
+   text('status',why?'Save unconfirmed · '+why:(receipts[answer.result.receipt]??'Forecast save unconfirmed'))
  }catch(e){text('status',(result?'Showing the previous snapshot. ':'')+(e instanceof PilotError?e.message:'Unable to load results. Please try again.'))}
  finally{setBusy(false)}
 }

@@ -372,7 +372,7 @@ class ForwardJournal(Journal):
         if '_social591' in r:
             payload['social591']=r['_social591']
             payload['social_prediction']=r.get('_social_prediction')
-        payload.update({k:r[k] for k in ('reaction513','windows512','pressure512') if k in r})
+        payload.update({k:r[k] for k in ('behavior515','reaction513','windows512','pressure512') if k in r})
         if '_audit' in r:
             from audit5102 import VERSION
             payload.update(version=VERSION,skips=r['_audit'])
@@ -380,7 +380,7 @@ class ForwardJournal(Journal):
                 payload['skips']['base']='minute proxy' if stats.get('minute_proxy') else 'no matches'
         from journal_416 import encode
         # Keep the actual forecast even when an optional experiment cannot be encoded.
-        for key in ('reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
+        for key in ('behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
             if key not in payload:continue
             try:encode(payload[key])
             except (ValueError,TypeError,OverflowError):
@@ -499,6 +499,11 @@ class ForwardJournal(Journal):
             report['audit'].extend(reaction_audit(stable))
         except Exception as exc:
             report['audit'].append('Reaction audit unavailable · '+type(exc).__name__)
+        try:
+            from regime515 import audit as bias_audit
+            report['audit'].extend(bias_audit(stable))
+        except Exception as exc:
+            report['audit'].append('Bias audit unavailable · '+type(exc).__name__)
         if social_records:
             try:
                 from social591 import compare
