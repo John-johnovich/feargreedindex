@@ -26,6 +26,12 @@ def cfg():
 
 class Guests:
     def __init__(self,prefix):self.name=prefix+'guest'
+    def subscriber(self,uid):
+        channel=os.getenv('FG_CHANNEL_ID','').strip()
+        if not re.fullmatch(r'(?:-100[0-9]{5,16}|@[a-zA-Z][a-zA-Z0-9_]{4,31})',channel):return False
+        member=telegram('getChatMember',chat_id=channel,user_id=int(uid))
+        return (str(member.get('user',{}).get('id'))==str(uid)
+                and member.get('status') in ('creator','administrator','member'))
     def guest_log(self):
         return GuestJournal() if test_table() else None
     def ticket(self,uid):
@@ -94,6 +100,7 @@ def dispatch(d,headers):
     asset=d.get('asset')
     if asset not in ('BTC','ETH'):return 400,{}
     op=d.get('op')
+    subscriber=False
     probe=op=='probe'
     if probe:
         stamp=d.get('stamp')
@@ -106,7 +113,11 @@ def dispatch(d,headers):
         if op!='run' or d.get('version')!='5.6':return 400,{}
         account=authenticated_id(d.get('auth'),key)
         if not account or not re.fullmatch('[1-9][0-9]{0,15}',account):return 401,{}
-        if account!=owner and guests.call('guest')['guest']!=account:return 401,{}
+        if account!=owner and guests.call('guest')['guest']!=account:
+            try:subscriber=guests.subscriber(account)
+            except Exception:return 503,{}
+            if not subscriber:return 401,{}
+            if not redis('SET',prefix+'channel521:'+account,'1','NX','EX',30):return 429,{}
     lock=prefix+'busy56:'+account
     nonce=secrets.token_hex(12)
     stage.set('redis_lock')
@@ -117,7 +128,7 @@ def dispatch(d,headers):
             stage.set("analysis")
             ticket=''
             log_state='off'
-            if account!=owner:
+            if account!=owner and not subscriber:
                 try:ticket=guests.ticket(account)
                 except Exception:log_state='consent_unavailable'
             if ticket:
@@ -142,15 +153,32 @@ def dispatch(d,headers):
                 levels=len((r.get('author_levels') or {}).get('levels') or []),
                 hourly=(r.get('research') or {}).get('status'),elapsed_s=round(time.time()-cut/1000,1),
                 proof=hmac.digest(token.encode(),('ready|'+signed+'|'+str(ok)).encode(),'sha256').hex())
-        if account!=owner and guests.call('guest')['guest']!=account:return 401,{}
+        if not subscriber and account!=owner and guests.call('guest')['guest']!=account:return 401,{}
         if not f:return 502,{}
         if account!=owner and not ticket:r['receipt']=log_state
         research=account==owner
-        if not research:
+        if not research and not subscriber:
             try:research=str(redis('GET',guests.name+':research') or '')==account
             except Exception:research=False
         r['researchAccess']=research
         if not research:
+            for key in ('metrics','analysis','path_risk','drawdown_curve','regimes','synthesis','validation','target_speed'):
+                r.pop(key,None)
+            for key in ('features','baseline_n','eligible','available','days','spot_used','oi_used'):
+                f.pop(key,None)
+            for side in ('long','short'):
+                if isinstance(f.get(side),dict):
+                    f[side]={k:v for k,v in f[side].items() if k in ('hits','pct','direction','first')}
+            assessment=r.get('assessment') or {}
+            assessment.pop('paths',None)
+            for v in ((r.get('outlook57') or {}).get('sides') or {}).values():
+                v.pop('positives',None)
+                v.pop('risks',None)
+            if subscriber:
+                levels=r.get('author_levels') or {}
+                levels['levels']=[l for l in levels.get('levels',[]) if l.get('review_status')=='approved']
+                levels.pop('excluded',None)
+                for l in levels['levels']:l.pop('forecasts',None)
             if r.get('fast519'):r['fast519']={k:v for k,v in r['fast519'].items() if k not in ('studies','background')}
             for k in ('receipt_detail','horizons511','intraday','pressure512','turn517','adaptive516','behavior515','research','context58'):
                 r.pop(k,None)

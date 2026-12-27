@@ -37,7 +37,7 @@ FEEDS = (
     Feed('fed_speeches', 'https://www.federalreserve.gov/feeds/speeches.xml', 'central_bank_speech'),
     Feed('bls', 'https://www.bls.gov/feed/bls_latest.rss', 'us_economic_statistics'),
     Feed('boj', 'https://www.boj.or.jp/en/rss/whatsnew.xml', 'japan_official_release'),
-    Feed('sec', 'https://www.sec.gov/rss/news/press.xml', 'us_regulation'),
+    Feed('sec', 'https://www.sec.gov/news/pressreleases.rss', 'us_regulation'),
 )
 TOPICS = {
     'bitcoin': r'\b(?:bitcoin|btc)\b',

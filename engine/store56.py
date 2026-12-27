@@ -193,4 +193,9 @@ def run(asset,cut,owner,guest_allowed=None):
         except Exception as exc:print('minute cache',type(exc).__name__)
         if not (out.get('result') or {}).get('perspective'):
             return {'status':'unavailable'}
+        if feed:
+            try:
+                from impact521 import headlines
+                out['result']['headlines']=headlines(feed[-1],asset,cut)
+            except Exception:out['result']['headlines']=[]
         return out

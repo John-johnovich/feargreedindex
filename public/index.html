@@ -232,9 +232,9 @@ body:has(#trade57[open]){overflow:hidden}
 </div></details>
 <details id="pairPanel"  hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
-<details hidden id="evidencePanel"><summary>6h target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
+<details hidden id="evidencePanel"><summary>6h research · paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
-<details hidden><summary>Hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
+<details hidden><summary>Research · hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
 </main><dialog id="trade57" aria-labelledby="title57"><div id="grip57"><strong id="title57"></strong><button type="button" id="close57">Close</button></div><div id="age57" hidden></div><div id="body57"></div></dialog>
 <script>
@@ -254,7 +254,7 @@ async function api(op,fields={}){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),295000);
  try{
   const r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({op,auth:tg?.initData,...fields})});
-  if(!r.ok)throw new PilotError(({401:'Private access only. Reopen the app from your bot chat.',409:'Analysis already in progress.',502:'Live futures data unavailable. Try again.',503:'Service temporarily unavailable. Please try again.'})[r.status]||'Connection failed. Please try again.');
+  if(!r.ok)throw new PilotError(({401:'Check access or reopen via Telegram.',429:'Please wait 30 seconds before running another analysis.',409:'Analysis already in progress.',502:'Live futures data unavailable. Try again.',503:'Service temporarily unavailable. Please try again.'})[r.status]||'Connection failed. Please try again.');
   return await r.json()
  }finally{clearTimeout(timer)}
 }
@@ -279,7 +279,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.20.0');
+badge.textContent=badge.textContent.replace('5.6','5.21.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -363,14 +363,14 @@ function showTrade(side){
  }else{
  row(card,'Reached target',of(w[side]));
  row(card,'Reached this target first',of(w.first[side]));
- row(card,side==='long'?'Closed higher':'Closed lower',of(w[side+'_close']));
+ if(r.researchAccess)row(card,side==='long'?'Closed higher':'Closed lower',of(w[side+'_close']));
  if(Number.isInteger(w[side+'_clean']))row(card,'Target before 0.50% pullback',of(w[side+'_clean']));
  if(w[side+'_unclear'])row(card,'Order unclear vs pullback',of(w[side+'_unclear']));
  if(w.first.ambiguous)row(card,'First target unclear',of(w.first.ambiguous));
  }
  if(v?.obstacle)row(card,'On the way · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge));
  if(key==='6h'&&v)row(card,'Entry / risk',v.entry+' / '+v.risk);
- note(card,'Historical matches. Both targets can be reached. Costs excluded.');
+ note(card,'Historical matches · before fees and funding.');
  if(r.researchAccess){
  const panel=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
  panel.className='research515';head.textContent='Research · model diagnostics';body.className='details-body';panel.append(head,body);card.append(panel);
@@ -717,6 +717,12 @@ function paintWindow(r){
    const cell=document.createElement('span'),b=document.createElement('b');
    cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
  }
+ if(k==='6h'&&!r.researchAccess){
+   const close=higher===0?'Even closes':percent(100*Math.max(w.long_close,w.short_close)/w.n,1)+(higher>0?' closed higher':' closed lower');
+   const order=w.first.neither===w.n?'Neither target hit':unclear?'No clear first target':lead(first,'')+' reached first more often';
+   text('signalNote',close+' · '+order);
+   return;
+ }
  text('signalNote',(w.first.neither||0)>w.n/2?'Most matches stayed within ±1.09%.':
    higher*first<0&&!unclear?'Closing direction and first target disagree.':
    w.long===w.short?'Both targets were reached equally often.':'');
@@ -934,8 +940,9 @@ function render(r){
  if(!$('horizon').selectedOptions.length||$('horizon').selectedOptions[0].disabled)$('horizon').value='6h';
  pinned=null;
  const f=r.perspective,ctx=r.market_context||{},tiles=r.market_tiles||{},n=f?.samples||0;
- const details=$('contextDetails'),e=$('evidence'),m=$('marketDetails'),news=$('news'),levels=$('levelDetails');
- for(const box of [details,e,m,news,levels])box.replaceChildren();
+ const advanced=r.researchAccess===true;
+ const details=$('contextDetails'),e=advanced?$('evidence'):document.createElement('div'),m=$('marketDetails'),news=$('news'),levels=$('levelDetails');
+ for(const box of [details,$('evidence'),m,news,levels])box.replaceChildren();
  text('pair',asset+'/USDT · '+(f?'Binance perpetual':'Spot snapshot'));
  const quoteTime=new Date(f?.stamp??r.ticker_time);
  const validTime=Number.isFinite(quoteTime.getTime());
@@ -961,7 +968,7 @@ function render(r){
  if(f&&!n)warnings.push('Not enough comparable periods yet.');
  if(f) {
     text('conclusion',n?'6h target touches · '+n+' matches · uncalibrated':'6h targets · ±1.09%');
-    if(n){
+    if(n&&advanced){
        const a=f.long.direction,b=f.short.direction;
 
        row(e,'6h closes','↑ '+percent(100*a/n,1)+' ↓ '+percent(100*b/n,1));
@@ -994,20 +1001,20 @@ function render(r){
       
        
        
-       row(e,'Most frequent first hit',votes.first_order_uncertain&&f.ambiguous?'Unclear':sideName(votes.first));
+       if(advanced)row(e,'Most frequent first hit',votes.first_order_uncertain&&f.ambiguous?'Unclear':sideName(votes.first));
     }
     for(const side of ['long','short']){
        const tag=side.toUpperCase(),routes=assessment.routes?.[side]||[],q=assessment.paths?.[side];
        const first=routes[0];
        if(first)obstacles.push(tag+' · '+first.label+' '+(first.inside?'at entry':percent(first.distance)+' away'));
-       if(q){
+       if(q&&advanced){
           const bounds=(lo,extra)=>String(lo)+(extra?'–'+(lo+extra):'')+' / '+n;
           row(e,tag+' · target before 0.50% pullback',bounds(q.target,q.unknown));
           row(e,tag+' · 0.50% pullback first',bounds(q.pullback,q.unknown));
        }
        for(const z of routes)row(details,tag+' · '+z.label,fmt(z.edge)+' · '+percent(z.distance));
     }
-    if(assessment.paths)note(e,'0.50% is a comparison threshold. Ranges reflect unknown order within a minute.');
+    if(advanced&&assessment.paths)note(e,'0.50% is a comparison threshold. Ranges reflect unknown order within a minute.');
     text('contextLine',obstacles.join('   /   '));
     if(pair){
        const box=$('pairDetails');box.replaceChildren();$('pairPanel').hidden=false;
@@ -1031,7 +1038,9 @@ function render(r){
     }
  }
  else text('conclusion','Futures estimate unavailable');
- $('evidencePanel').hidden=$('detailsBtn').hidden=!n||!r.researchAccess;
+ $('evidencePanel').hidden=$('detailsBtn').hidden=!n||!advanced;
+ $('evidencePanel').open=false;
+ $('marketDetails').parentElement.open=false;
  for(const z of ctx.zones||[])row(details,z.role==='support'?'Support':'Resistance',fmt(z.low)+' – '+fmt(z.high));
  for(const [k,v] of Object.entries(ctx.flows||{}))if(Number.isFinite(v.quote_delta))row(details,(k==='spot'?'Spot':'Perp')+' CVD · 6h closed',fmt(v.quote_delta,0)+' USDT');
  $('contextPanel').hidden=!details.children.length;
@@ -1040,12 +1049,16 @@ function render(r){
  if(lines.length)note(levels,'Historical levels may refer to other contracts.');
  const old=r.research;
  m.parentElement.hidden=!r.researchAccess||old?.status!=='computed';
- if(old?.status==='computed'){
+ if(advanced&&old?.status==='computed'){
    row(m,'Previous hourly close · LONG / SHORT',percent(old.sides.long.frequency_pct,1)+' / '+percent(old.sides.short.frequency_pct,1));
    note(m,'Separate hourly sample. Excluded from the current estimate.');
  }
- news.parentElement.hidden=!r.headlines?.length;
- for(const h of r.headlines||[])note(news,h.title+' · '+h.source+' · '+stamp(h.published).slice(0,10));
+ const fresh=(r.headlines||[]).filter(h=>{const age=r.request_ms-Date.parse(h.published);return h.topic&&age>=0&&age<=86400000});
+ news.parentElement.hidden=!fresh.length;
+ for(const h of fresh){
+   const local=new Date(h.published).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+   row(news,h.topic+' · '+h.source,local);note(news,h.title);
+ }
  const coverage=r.partial_snapshot?null:r.data_quality?.source_pct??(r.requested_sections?100*r.available_sections/r.requested_sections:null);
  text('coverage',percent(coverage,0));text('coverageMeta','');$('coverage').className=Number.isFinite(coverage)&&coverage<30?'bad':'';
  if(Number.isFinite(coverage)&&coverage<30)warnings.push('Low source coverage.');
@@ -1085,7 +1098,7 @@ async function runAnalysis(event){
 q('.asset').forEach(b=>b.onclick=()=>{if(busy)return;++epoch;asset=b.dataset.asset;$('formAsset').value=asset;q('.asset').forEach(el=>{el.classList.toggle('active',el===b);el.setAttribute('aria-pressed',String(el===b))});clearScreen();text('status','Ready. Run analysis for '+asset+'.')});
 clearScreen();
 $('runForm').addEventListener('submit',runAnalysis);
-if(!tg?.initData){$('run').disabled=true;text('status','Open this app from your private chat with the bot.')}
+if(!tg?.initData){$('run').disabled=true;text('status','Open this app in Telegram.')}
 else text('status','Choose an asset and run analysis.');
 })();
 </script></body></html>

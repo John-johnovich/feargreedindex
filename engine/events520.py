@@ -7,6 +7,7 @@ DAY=86400000
 FEEDS={'fed_policy':'Fed policy','fed_speeches':'Fed speech','bls':'BLS','boj':'BoJ','sec':'SEC'}
 LEADS={'mt':'MarketTwits','kv':'Kopeechka','own':'Owner'}
 RULES=[
+ ('Bonds',r'government bonds?|\bjgb\b|bond market|гособлигац'),
  ('ETF',r'\betfs?\b|exchange.traded funds?'),
  ('Inflation',r'\b(cpi|pce|ppi)\b|inflation|consumer price|инфляц'),
  ('Jobs',r'payroll|employment|labou?r|занятост|безработ'),
@@ -91,6 +92,12 @@ def write(c,items,status=None):
             (status['at'],json.dumps(status)))
 def capture(c,block):
     items,status=prepare(block or {},time.time_ns()//1000000)
+    status['counts']={k:sum(e['source']==k for e in items) for k in status['available']}
+    status['errors']={}
+    for k,x in ((block or {}).get('errors') or {}).items():
+        if k not in FEEDS:continue
+        match=re.search(r'HTTP Error (\d{3})',str(x))
+        status['errors'][k]='HTTP '+match[1] if match else next((code for code in ('TimeoutError','ValueError','URLError','ParseError') if str(x).startswith(code)), 'feed error')
     write(c,items,status)
 
 def recent(c,cut,scope='ALL',limit=8):
@@ -99,7 +106,7 @@ def recent(c,cut,scope='ALL',limit=8):
         (array_agg(data ORDER BY seen,id))[1]
         FROM fg520_events WHERE source<>'health' AND seen BETWEEN %s AND %s
         AND (%s='ALL' OR data->>'scope' IN ('ALL',%s))
-        GROUP BY group_id ORDER BY min(seen) DESC,group_id LIMIT %s""",
+        GROUP BY group_id ORDER BY coalesce(max(pub),min(seen)) DESC,min(seen) DESC,group_id LIMIT %s""",
         (cut-7*DAY,cut,scope,scope,limit)).fetchall()
     return rows
 def command(cmd,args):
@@ -121,17 +128,20 @@ def command(cmd,args):
         init(c)
         status=c.execute("SELECT data FROM fg520_events WHERE id='health'").fetchone()
         rows=recent(c,now,scope)
-    out=['5.20 · News research · UTC · scores unchanged']
+    out=['5.21 · News research · UTC · scores unchanged']
     if status:
         v=status[0]
-        missing=[FEEDS[k] for k in FEEDS if k not in v['available']]
+        missing=[(FEEDS[k]+' '+v.get('errors',{}).get(k,'')).strip() for k in FEEDS if k not in v['available']]
         out.append(f"RSS {len(v['available'])}/5 · {stamp(v['at'])} · accepted {v['accepted']} · rejected {v['rejected']}")
         if missing:out.append('Unavailable · '+', '.join(missing))
+        if v.get('counts'):out.append('Feed items · '+', '.join(FEEDS[k]+' '+str(n) for k,n in v['counts'].items() if k in FEEDS))
     else:out.append('No RSS scan recorded yet.')
     for _,seen,sources,e in rows:
         manual=e['source'] in LEADS
         names=', '.join({**FEEDS,**LEADS}[k] for k in sources)
         label='Unverified note' if manual else ('Published '+stamp(e['pub']) if e['pub'] else 'Publication time unknown')
-        out.append(f"{names} · {e['scope']} · {e['topic']}\n{label} · seen {stamp(seen)}\n{e['title'][:155]}")
+        topic=event(e['source'],e['title'],seen,scope=e['scope'])['topic']
+        if topic in FEEDS.values():topic='Official release'
+        out.append(f"{names} · {e['scope']} · {topic}\n{label} · seen {stamp(seen)}\n{e['title'][:155]}")
     if not rows:out.append('No events in the last 7 days.')
     return '\n\n'.join(out)
