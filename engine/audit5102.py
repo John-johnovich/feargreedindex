@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.17.0'
+VERSION='5.19.0'
 HORIZONS=('15m','1','2','4','6')
 LABELS=('15M','1H','2H','4H','6H')
 
@@ -110,6 +110,10 @@ def runs(journal,cmd,before):
         stats=p.get('stats') or {}
         if stats.get('price') and leader_values(stats):
             out.append(f"Ref {stats['price']:,.2f} · 6h touches L {stats['long']['pct']:.1f}% / S {stats['short']['pct']:.1f}% · first {y.get('first') or '—'}")
+        fast=p.get('fast519') or {}
+        if fast.get('rev')=='519a':
+            l,s=fast['estimate']
+            out.append(f"5.19 15m ±1.09% L {l:.2%} / S {s:.2%} · n={fast['n']} · closes up/down {fast['up']}/{fast['down']}")
         trial=p.get('adaptive516') or {}
         if trial.get('rev')=='516a':
             w=trial['scores']['6h']

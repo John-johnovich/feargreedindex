@@ -151,6 +151,7 @@ def dispatch(d,headers):
             except Exception:research=False
         r['researchAccess']=research
         if not research:
+            if r.get('fast519'):r['fast519']={k:v for k,v in r['fast519'].items() if k not in ('studies','background')}
             for k in ('receipt_detail','horizons511','intraday','pressure512','turn517','adaptive516','behavior515','research','context58'):
                 r.pop(k,None)
             if isinstance((r.get('assessment') or {}).get('pair'),dict):r['assessment']['pair'].pop('study',None)

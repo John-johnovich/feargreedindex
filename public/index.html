@@ -130,6 +130,13 @@ body:has(#trade57[open]){overflow:hidden}
  .stamp,#change{font-size:10.5px}
  .chart-actions{gap:5px}
 }
+#paths518 h4{color:#efc671;margin:16px 0 8px}
+#paths518 p{font-size:13px;line-height:1.45;color:#bac5d2}
+#paths518 #stale518{color:#ffbe7b}
+#paths518 .detail-row{flex-wrap:wrap;gap:4px;font-size:14px}
+.controls518{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.controls518 select,.controls518 input,.controls518 button{min-width:0;max-width:100%;background:#121a25;color:#fafafa;border:1px solid #455568;border-radius:9px;font-size:14px;padding:10px 5px;min-height:42px}
+.controls518 input{flex:1 1 105px;width:110px;font-size:16px}
 </style>
 <style>
 .toolbar,.assets{gap:5px}.toolbar .assets{margin-right:auto}
@@ -203,11 +210,26 @@ body:has(#trade57[open]){overflow:hidden}
 <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
 <div class="notice" role="status" id="status">Connecting…</div>
 <div class="notice alert" id="warning"></div>
-<details hidden id="setup513"><summary id="setupLabel">Level reaction &amp; entry</summary>
+<details hidden id="paths518"><summary>Price outlook &amp; my entry</summary>
+<div class="details-body">
+<div class="controls518"><b id="asset518"></b>
+<select id="period518" aria-label="Outlook horizon">
+<option value="">Follow forecast</option>
+<optgroup label="Similar periods"><option>15m</option><option>1h</option><option>2h</option><option>4h</option><option>6h</option></optgroup>
+<optgroup label="Recent history only"><option>12h</option><option>24h</option><option>36h</option><option>48h</option></optgroup>
+</select></div>
+<p hidden id="stale518" class="alert">Snapshot over 2 minutes old. Run again.</p>
+<div id="range518"></div>
+<h4>My entry</h4>
+<div class="controls518"><select id="side518" aria-label="Position side"><option>LONG</option><option>SHORT</option></select>
+<input id="fill513" type="text" inputmode="decimal" aria-label="Fill price in USDT" autocomplete="off" maxlength="14" placeholder="Fill price · USDT">
+<button type="button" id="clear518">Clear</button></div>
+<div id="fillResult" aria-live="polite"></div>
+<p>Entry stays in this session only. Fees and funding excluded.</p>
+</div></details>
+<details hidden id="setup513"><summary id="setupLabel">Level reaction</summary>
 <div class="details-body"><div id="setupBody"></div>
-<h4>My entry · 10× gross</h4>
-<label>Fill price in USDT<input id="fill513" type="text" inputmode="decimal" autocomplete="off" maxlength="14" placeholder="Optional · this device only"></label>
-<div id="fillResult"></div></div></details>
+</div></details>
 <details id="pairPanel"  hidden><summary>BTC &amp; ETH · same snapshot</summary><div id="pairDetails" class="details-body"></div></details>
 <details id="contextPanel"  hidden><summary>Price levels &amp; market flows</summary><div class="details-body" id="contextDetails"></div></details>
 <details hidden id="evidencePanel"><summary>6h target paths &amp; pullbacks</summary><div class="details-body" id="evidence">No result yet.</div></details>
@@ -257,7 +279,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.17.0');
+badge.textContent=badge.textContent.replace('5.6','5.19.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -267,7 +289,7 @@ function updateAge(r){
  const age=elapsed<3600000?Math.floor(elapsed/60000)+'m':elapsed<86400000?Math.floor(elapsed/3600000)+'h':Math.floor(elapsed/86400000)+'d';
  text('quoteAge',old?'Snapshot · '+age+' ago':r?.market_context?.targets?$('horizon').value+' · ±1.09%':$('horizon').value+' outlook');
  $('quoteAge').classList.toggle('old',old);
- $('age57').hidden=!old;
+ $('age57').hidden=!old;$('stale518').hidden=!old;
  text('age57',old?'Snapshot from '+age+' ago. Run again for current data.':'');
  return old;
 }
@@ -313,6 +335,9 @@ function intradayRows(box,x,side){
  (!x.inputs.includes('flows')?' Spot comparison unavailable.':'')+
  (!x.inputs.includes('oi')?' OI unavailable.':''));
 }
+function rate519(x){
+ return x<.0005?'<0.05%':x>.9995?'>99.95%':percent(x*100,x<.01?2:1);
+}
 function showTrade(side){
  const r=result,o=r?.outlook57,f=r?.perspective;
  if(!f?.samples)return;
@@ -321,22 +346,42 @@ function showTrade(side){
  const card=$('body57');card.replaceChildren();updateAge(r);
  text('title57',r.asset+' · '+side.toUpperCase()+' · '+key.toUpperCase());
  $('title57').style.color=colors57[side.toUpperCase()];
- const intro=document.createElement('p');intro.className='lead515';intro.textContent=describeWindow(w,side);card.append(intro);
+ const fast=key==='15m'&&r.fast519;
+ const j=side==='long'?0:1;
+ const intro=document.createElement('p');intro.className='lead515';
+ intro.textContent=fast?'15m estimate from periods with similar volatility.':describeWindow(w,side);card.append(intro);
  const of=n=>(n||0)+' of '+w.n;
  row(card,'Analysis price',money(f.price));
  row(card,'Target '+(side==='long'?'+':'−')+'1.09%',money(r.market_context.targets[side]));
+ if(fast){
+   row(card,'Estimated touch',rate519(fast.estimate[j]));
+   row(card,'Observed touches',fast.hits[j]+' of '+fast.n);
+   row(card,'Neither reached',fast.neither+' of '+fast.n);
+   row(card,'Closed higher / lower',fast.up+' / '+fast.down);
+   row(card,'Median high / low',signed(fast.high)+' / '+signed(fast.low));
+   note(card,'The estimate allows for rare moves even when no matches touched the target. Closing direction is a separate outcome.');
+ }else{
  row(card,'Reached target',of(w[side]));
  row(card,'Reached this target first',of(w.first[side]));
  row(card,side==='long'?'Closed higher':'Closed lower',of(w[side+'_close']));
  if(Number.isInteger(w[side+'_clean']))row(card,'Target before 0.50% pullback',of(w[side+'_clean']));
  if(w[side+'_unclear'])row(card,'Order unclear vs pullback',of(w[side+'_unclear']));
  if(w.first.ambiguous)row(card,'First target unclear',of(w.first.ambiguous));
+ }
  if(v?.obstacle)row(card,'On the way · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge));
  if(key==='6h'&&v)row(card,'Entry / risk',v.entry+' / '+v.risk);
  note(card,'Historical matches. Both targets can be reached. Costs excluded.');
  if(r.researchAccess){
  const panel=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
  panel.className='research515';head.textContent='Research · model diagnostics';body.className='details-body';panel.append(head,body);card.append(panel);
+ if(fast){
+   row(body,'15m pool / selected',fast.total+' / '+fast.n);
+   row(body,'1h realized volatility',percent(fast.rv,2));
+   for(const [label,v] of Object.entries(fast.studies||{}))
+     row(body,label+' · '+v.value,v.n+' cases · '+(v.estimate?rate519(v.estimate[j]):'limited data'));
+   note(body,'Separate 6h-matched sample below. Its first 15 minutes are the legacy comparison.');
+   row(body,'Legacy touches',of(w[side]));
+ }
  const trial=r.adaptive516;
  if(trial?.scores?.[key]){
    const sc=trial.scores[key];
@@ -351,7 +396,7 @@ function showTrade(side){
    }
    row(body,'Prior checks',String(trial.checks));
    const pair=values=>percent(values[0]*100,1)+' → '+percent(values[3]*100,1);
-   note(body,'Original → adaptive. Public cards are unchanged.');
+   note(body,'Legacy → adaptive. Research only.');
    row(body,side.toUpperCase()+' touch',pair(sc[side]));
    row(body,'Before 0.50% pullback',pair(sc[side+'_clean']));
    if(sc.up)row(body,'Close higher',pair(sc.up));
@@ -551,20 +596,55 @@ for(const id of ['tf','horizon']){
    else text('quoteAge', $('horizon').value+' outlook');
  };
 }
-function entry513(){
- const out=$('fillResult'),raw=$('fill513').value.trim().replace(',','.');
- out.replaceChildren();
+const fills518=new Map();
+function paths518(){
+ const r=result,box=$('range518'),out=$('fillResult');
+ box.replaceChildren();out.replaceChildren();
+ $('paths518').hidden=!r?.perspective?.price;
+ if($('paths518').hidden)return;
+ const h=$('period518').value||$('horizon').value;
+ const w=r.outlook518?.windows?.[h],ref=r.perspective.price;
+ const matched=['15m','1h','2h','4h','6h'].includes(h);
+ text('asset518',r.asset+' · '+h.toUpperCase());
+ row(box,'Snapshot',money(ref));
+ if(w){
+   note(box,matched?w.n+(h==='15m'&&r.fast519?' volatility matches · from snapshot':' similar periods · from snapshot'):w.n+' recent non-overlapping periods. Background only, no matching.');
+   row(box,'Closed higher / lower',w.up+' / '+w.down);
+   if(w.n>w.up+w.down)row(box,'Flat',String(w.n-w.up-w.down));
+   row(box,'Middle 50% of closes',money(w.band[0])+' – '+money(w.band[2]));
+   const med=a=>(a[Math.floor((w.n-1)/2)]+a[Math.floor(w.n/2)])/2;
+   for(const [label,v] of [['Median high',med(w.high)],['Median close',w.band[1]],['Median low',med(w.low)]])
+     row(box,label,money(v)+' · '+signed(100*(v/ref-1)));
+   note(box,'Historical moves applied to this price. Highs and lows can occur in either order.');
+ }else note(box,matched?'No reliable sample for this snapshot.':'Fewer than 8 complete periods or data unavailable.');
+ const raw=$('fill513').value.trim().replace(',','.');
  if(!raw)return;
  if(!/^[0-9]{1,8}([.][0-9]{1,4})?$/.test(raw)||Number(raw)<=0){
    note(out,'Use a positive price without thousands separators.');return;
  }
- const p=Number(raw);
- row(out,'Snapshot vs fill',signed((result.price/p-1)*100));
- row(out,'LONG +1.09%',money(p*1.0109));
- row(out,'SHORT −1.09%',money(p*.9891));
- note(out,'Before fees and funding. Forecast unchanged.');
+ const fill=Number(raw),sign=$('side518').value==='LONG'?1:-1;
+ const target=Math.round(fill*(1+sign*.0109)*100)/100;
+ const crossed=sign*(ref-target)>=0;
+ const hits=price=>price>ref?w.high.filter(x=>x>=price-1e-8).length:w.low.filter(x=>x<=price+1e-8).length;
+ const freq=price=>hits(price)+' / '+w.n;
+ row(out,'Gross ROI at 10×',signed(sign*1000*(ref/fill-1)));
+ row(out,'Target · '+(sign>0?'+':'−')+'1.09%',money(target));
+ row(out,'Move to target',crossed?'At or beyond target':signed(100*(target/ref-1)));
+ if(w){
+   row(out,'Return to fill',fill===ref?'At fill':freq(fill));
+   if(!crossed)row(out,'Reached target',freq(target));
+   note(out,'Counts start at the snapshot. Earlier price moves and your time in the trade are excluded.');
+ }
 }
-$('fill513').oninput=entry513;
+function remember518(){
+ if(!result)return;
+ fills518.set(result.asset,{price:$('fill513').value,side:$('side518').value});
+ paths518();
+}
+$('fill513').oninput=remember518;
+$('side518').onchange=remember518;
+$('period518').onchange=paths518;
+$('clear518').onclick=()=>{$('fill513').value='';remember518()};
 function setup513(r){
  const box=$('setupBody'),tf=$('tf').value,k=$('horizon').value,w=r.windows512?.[k];
  $('setup513').hidden=!r.perspective?.price;
@@ -575,7 +655,7 @@ function setup513(r){
  const keys=tf==='1h'?['1h']:[tf,'1h'];
  const events=keys.flatMap(key=>groups[key]?.events||[]);
  const conflict=new Set(events.filter(e=>e.holds).map(e=>e.side)).size>1;
- text('setupLabel',conflict?'Level reaction · conflicting signals':events.length?'Level reaction · '+events[0].kind+' & entry':'Level reaction & entry');
+ text('setupLabel',conflict?'Level reaction · conflicting signals':events.length?'Level reaction · '+events[0].kind : 'Level reaction');
  if(conflict)note(box,'Active reactions point in opposite directions.');
  for(const key of keys){
    const g=groups[key];
@@ -602,13 +682,29 @@ function setup513(r){
  }
 }
 function paintWindow(r){
- setup513(r);
+ setup513(r);paths518();
  const k=$('horizon').value,w=r.windows512?.[k];
  updateAge(r);
  text('contextLine','');
  if(!w){if(r.perspective?.samples)text('conclusion','6h target hits · '+r.perspective.samples+' historical matches');return;}
- for(const side of ['long','short'])text(side+'Value',percent(100*w[side]/w.n,1));
+ const fast=k==='15m'&&r.fast519;
+ for(const [j,side] of ['long','short'].entries()){
+   const value=fast?rate519(fast.estimate[j]):w[side]?percent(100*w[side]/w.n,1):'0 / '+w.n;
+   text(side+'Value',value);
+   $(side+'Card').setAttribute('aria-label',side.toUpperCase()+' target · '+value);
+ }
+ if(fast){
+   text('conclusion','15m · ±1.09% estimates · '+fast.n+' matches');
+   const box=$('outlook');box.replaceChildren();box.hidden=false;
+   for(const [label,val] of [['Close higher',fast.up],['Close lower',fast.down],['Neither hit',fast.neither]]){
+     const cell=document.createElement('span'),b=document.createElement('b');
+     cell.textContent=label;b.textContent=val===0?'0 / '+fast.n:percent(100*val/fast.n,1);cell.append(b);box.append(cell);
+   }
+   text('signalNote','15m median high '+signed(fast.high)+' · low '+signed(fast.low));
+   return;
+ }
  text('conclusion',k+' target hits · '+w.n+' historical matches');
+ if(k==='15m')text('conclusion','15m · historical counts only · '+w.n+' matches');
  const box=$('outlook');box.replaceChildren();box.hidden=false;
  const higher=w.long_close-w.short_close;
  const first=(w.first.long||0)-(w.first.short||0);
@@ -616,7 +712,7 @@ function paintWindow(r){
  const unclear=Math.abs(first)<=(w.first.ambiguous||0);
  const grade=r.outlook57;
  const values=k==='6h'&&grade?[[k+' close',grade.weak?'Split':grade.direction.toUpperCase()],['Entry',grade.weak?'—':grade.sides[grade.direction].entry],['Risk',grade.weak?'—':grade.sides[grade.direction].risk]]:
- [[k+' close',higher>0?'Higher':higher<0?'Lower':'Even'],['First target',unclear?'Split':lead(first,'Split')],['Neither hit',percent(100*(w.first.neither||0)/w.n,0)]];
+ [[k+' close',higher>0?'Higher':higher<0?'Lower':'Even'],['First target',w.first.neither===w.n?'None':unclear?'Split':lead(first,'Split')],['Neither hit',percent(100*(w.first.neither||0)/w.n,0)]];
  for(const [label,value] of values){
    const cell=document.createElement('span'),b=document.createElement('b');
    cell.textContent=label;b.textContent=value;b.style.color=colors57[value]||'#cbd4df';cell.append(b);box.append(cell);
@@ -810,7 +906,7 @@ function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true
  mask='off';
  for(const id of ['tf','horizon']){$(id).disabled=false;for(const o of $(id).options)o.disabled=false}
  text('quoteAge',$('horizon').value+' outlook');
- $('fill513').value='';$('fillResult').replaceChildren();result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
+ $('fill513').value='';$('fillResult').replaceChildren();$('paths518').hidden=true;$('setup513').hidden=true;result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
  $('dashboard').classList.remove('hasTargets');updateAge(null);text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
  text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose candles and forecast, then run analysis.');
@@ -821,7 +917,10 @@ function render(r){
  panel.hidden=true;
  if(r.dashboard_version!=='4.6')throw Error('inactive');
  $('dashboard').classList.remove('waiting');$('outlook').hidden=true;$('pairPanel').hidden=true;
- $('fill513').value='';$('fillResult').replaceChildren();result=r;asset=r.asset; q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
+ $('fill513').value='';$('fillResult').replaceChildren();result=r;asset=r.asset;
+ const prev=fills518.get(asset);
+ $('fill513').value=prev?.price||'';$('side518').value=prev?.side||'LONG';
+ q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
  text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  if(!Number.isFinite(r.price))text('pair',asset+'/USDT · spot ticker unavailable');
  text('price',Number.isFinite(r.price)?'$'+fmt(r.price):'—');text('priceTile',Number.isFinite(r.price)?'$'+fmt(r.price):'—');

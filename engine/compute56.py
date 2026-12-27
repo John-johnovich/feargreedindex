@@ -103,6 +103,20 @@ def calculate(app,asset,cut):
         f=r.get('perspective') or {}
         extra512('windows512',lambda m:m.curves(price[2][0],f))
         try:
+            from outlook518 import build
+            outlook=build(price[2][0],f,r.get('windows512'))
+            if outlook:r['outlook518']=outlook
+            else:trace['outlook']='stale snapshot or missing history'
+        except Exception as exc:
+            trace['outlook']=type(exc).__name__
+        try:
+            from fast519 import predict as fast
+            fast_result=fast(price[2][0],f,r.get('windows512'),r.get('outlook518'))
+            if fast_result:r['fast519']=fast_result
+            else:trace['fast']='stale reference or insufficient 15m history'
+        except Exception as exc:
+            trace['fast']=type(exc).__name__
+        try:
             from adaptive516 import predict as adaptive
             trial=adaptive(price[2],f,r.get('windows512'))
             if trial:r['adaptive516']=trial
@@ -188,7 +202,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.17.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.19.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -300,6 +314,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5170'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5190'}}]]})
 
 
