@@ -151,7 +151,7 @@ def dispatch(d,headers):
             except Exception:research=False
         r['researchAccess']=research
         if not research:
-            for k in ('receipt_detail','horizons511','intraday','pressure512','adaptive516','behavior515','research','context58'):
+            for k in ('receipt_detail','horizons511','intraday','pressure512','turn517','adaptive516','behavior515','research','context58'):
                 r.pop(k,None)
             if isinstance((r.get('assessment') or {}).get('pair'),dict):r['assessment']['pair'].pop('study',None)
             for group in (r.get('reaction513') or {}).values():group.pop('flows',None)

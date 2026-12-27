@@ -2,6 +2,7 @@
 import re
 import time
 from datetime import datetime
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 ROOT='https://news.finderside.com'
@@ -42,16 +43,21 @@ def fetch(url):
 
 
 def collect(asset,cut,get=fetch,diag=None):
+    stage="index"
     try:
         urls=set(re.findall(r'href="(/\d+-[a-z0-9-]+/)"',get(ROOT+'/')))
         if not urls:
             if diag is not None:diag['reason']='index format unavailable'
             return None
         path=max(urls,key=lambda p:int(p.split('-')[0][1:]))
+        stage="article"
         data=parse(get(ROOT+path),asset,cut,diag)
         if data:
             data.update(path=path,received=int(time.time()*1000))
         return data
+    except HTTPError as exc:
+        if diag is not None:diag["reason"]=f"{stage} HTTP {exc.code}"
+        return None
     except Exception as exc:
         if diag is not None:diag['reason']='fetch or parse '+type(exc).__name__
         return None

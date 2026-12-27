@@ -257,7 +257,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.16.0');
+badge.textContent=badge.textContent.replace('5.6','5.17.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -343,6 +343,12 @@ function showTrade(side){
    const heading=document.createElement('h4');
    heading.textContent='Adaptive model · '+key.toUpperCase()+' · research only';body.append(heading);
    row(body,'2h market',trial.regime+' · '+trial.volatility+' volatility');
+   const turn=r.turn517;
+   if(turn?.scores?.[key]){
+     row(body,'Regime shift',turn.state);
+     row(body,'15m flow vs price',turn.gap);
+     row(body,'Direct / mirrored touch',turn.scores[key][side].map(x=>percent(100*x,1)).join(' / '));
+   }
    row(body,'Prior checks',String(trial.checks));
    const pair=values=>percent(values[0]*100,1)+' → '+percent(values[3]*100,1);
    note(body,'Original → adaptive. Public cards are unchanged.');

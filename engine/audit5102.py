@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.16.0'
+VERSION='5.17.0'
 HORIZONS=('15m','1','2','4','6')
 LABELS=('15M','1H','2H','4H','6H')
 
@@ -114,6 +114,10 @@ def runs(journal,cmd,before):
         if trial.get('rev')=='516a':
             w=trial['scores']['6h']
             out.append(f"5.16 shadow · {trial['regime']} · {trial['volatility']} vol · 6h L {100*w['long'][3]:.1f}% / S {100*w['short'][3]:.1f}%")
+        turn=p.get('turn517') or {}
+        if turn.get('rev')=='517a':
+            pair=turn['scores']['6h']
+            out.append(f"5.17 shadow · {turn['state']} · {turn['gap']} · mirror 6h L {100*pair['long'][1]:.1f}% / S {100*pair['short'][1]:.1f}%")
         if p.get('reaction513'):
             labels=[tf+' '+e['source']+' '+e['kind']+' '+e['side']+' '+e['flow']+('' if e['holds'] else ' lost')
                     for tf,g in p['reaction513'].items() for e in g['events']]
