@@ -190,6 +190,12 @@ def run(asset,cut,owner,guest_allowed=None):
                         from events520 import capture
                         with c.transaction():capture(c,feed[-1])
                     except Exception as exc:print('news ledger',type(exc).__name__)
+                if os.getenv('FG_NEWS_520')!='0' and os.getenv('FG_BEFORE_522')!='0':
+                    try:
+                        if not feed:c.commit()
+                        from before522 import capture
+                        with c.transaction():capture(c,asset,cut,out.get('result') or {})
+                    except Exception as exc:print('pre-event capture',type(exc).__name__)
         except Exception as exc:print('minute cache',type(exc).__name__)
         if not (out.get('result') or {}).get('perspective'):
             return {'status':'unavailable'}
