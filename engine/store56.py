@@ -166,6 +166,16 @@ def run(asset,cut,owner,guest_allowed=None):
             app.forward=GuestJournal(guest_allowed)
         stage.set("analysis")
         app.live_positioning=True
+        # Retain only the existing public RSS block outside the forecast payload.
+        feed=[]
+        def observe(*args,**kwargs):
+            snapshot=collect(*args,**kwargs)
+            try:feed.append(snapshot['blocks']['news'])
+            except (KeyError,TypeError):pass
+            return snapshot
+        if os.getenv("FG_NEWS_520")!="0":
+            collect=app.collector
+            app.collector=observe
         out=calculate(app,asset,cut)
         try:
             with connect() as c:
@@ -174,6 +184,12 @@ def run(asset,cut,owner,guest_allowed=None):
                     if path.exists():
                         raw=path.read_bytes()
                         save(c,name,raw,json.loads(raw)['bars'][-1][0])
+                if feed:
+                    c.commit()
+                    try:
+                        from events520 import capture
+                        with c.transaction():capture(c,feed[-1])
+                    except Exception as exc:print('news ledger',type(exc).__name__)
         except Exception as exc:print('minute cache',type(exc).__name__)
         if not (out.get('result') or {}).get('perspective'):
             return {'status':'unavailable'}
