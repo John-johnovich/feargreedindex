@@ -40,6 +40,31 @@ def snapshot(rows, spot, i):
     return out
 
 
+def extend_history(asset,data,f,get=None):
+    """Backfill only an uncovered prefix of the selected analogs. No imputation."""
+    rows,spot,oi=data
+    if (not f or f.get('samples')!=40 or f.get('minute_proxy') or f.get('delayed')
+            or not f.get('starts') or not spot or len(spot)!=6000):return data
+    step=5*M
+    first=min(f['starts'])//step*step-35*step
+    oldest=min(spot)
+    count=(oldest-first)//step
+    if not 1<=count<=12:return data
+    if get is None:
+        from market_data import BinanceSpot
+        get=BinanceSpot(timeout=2)._get
+    batch=get('/api/v3/klines',dict(symbol=asset+'USDT',interval='5m',limit=count,endTime=oldest-step-1))
+    extra={}
+    for bar in batch:
+        t=bar[0]+step
+        q,b=float(bar[7]),float(bar[10])
+        if (t not in range(first,oldest,step) or t in extra or bar[6]!=t-1 or
+                not 0<=b<=q<1e20):return data
+        extra[t]=(q,b)
+    if len(extra)!=count:return data
+    return rows,{**extra,**spot},oi
+
+
 def predict(data, f, trace=None):
     from audit5102 import skip,invalid
     from perspective55 import path
@@ -60,8 +85,12 @@ def predict(data, f, trace=None):
     try:
         cur = snapshot(rows,spot,len(rows))
         past = [snapshot(rows,spot,i) for i in indices]
-    except (ValueError,KeyError,TypeError,ArithmeticError):
-        return skip(trace,'flow','missing or invalid flow intervals')
+    except KeyError as exc:
+        t=exc.args[0]
+        reason='historical spot gap' if isinstance(t,int) and t<rows[-1][0]-180*M else 'recent spot gap'
+        return skip(trace,'flow',reason)
+    except (ValueError,TypeError,ArithmeticError):
+        return skip(trace,'flow','invalid flow interval')
     # Each block contributes one distance. Clip the effect of any single outlier.
     distances = [0.0]*40
     blocks = [('spot60','spot180'), ('perp60','perp180'), ('spot90','perp90','change90')]

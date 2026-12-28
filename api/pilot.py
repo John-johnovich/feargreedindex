@@ -49,6 +49,9 @@ class Guests:
             redis('DEL',key)
         if not self.ticket(uid):return 'Test log OFF'
         return 'Test log ON · Check the receipt after Run analysis.'
+    def can_read(self,uid):
+        return (self.call('guest')['guest']==str(uid) and
+                str(redis('GET',self.name+':research') or '')==str(uid))
     def research(self,enable):
         uid=self.call('guest')['guest']
         if not uid:return 'No active guest.'
@@ -162,6 +165,8 @@ def dispatch(d,headers):
             except Exception:research=False
         r['researchAccess']=research
         if not research:
+            if 'scenario523' in r:
+                r['scenario523']={'room':r['scenario523']['room']}
             for key in ('metrics','analysis','path_risk','drawdown_curve','regimes','synthesis','validation','target_speed'):
                 r.pop(key,None)
             for key in ('features','baseline_n','eligible','available','days','spot_used','oi_used'):

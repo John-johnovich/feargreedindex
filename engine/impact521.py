@@ -41,7 +41,7 @@ def describe(asset,items,bars,now):
     if not items:out.append('No events in the last seven days.')
     return '\n'.join(out)
 
-def command(asset):
+def command(asset,*,public_only=False):
     from store56 import connect,restore
     if asset not in ('BTC','ETH'):return 'Use /impact BTC or /impact ETH'
     now=time.time_ns()//1000000
@@ -50,7 +50,7 @@ def command(asset):
         with connect() as c:
             restore(c,'perp53_'+asset+'.json',path,False)
             init(c)
-            items=recent(c,now,asset,5)
+            items=recent(c,now,asset,5,public_only=public_only)
         if not path.exists():return 'Run analysis first.'
         data=json.loads(path.read_text())
         if data.get('symbol')!=asset+'USDT':return 'Price history unavailable.'

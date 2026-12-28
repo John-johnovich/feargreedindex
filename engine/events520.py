@@ -100,16 +100,17 @@ def capture(c,block):
         status['errors'][k]='HTTP '+match[1] if match else next((code for code in ('TimeoutError','ValueError','URLError','ParseError') if str(x).startswith(code)), 'feed error')
     write(c,items,status)
 
-def recent(c,cut,scope='ALL',limit=8):
+def recent(c,cut,scope='ALL',limit=8,*,public_only=False):
     # Only information already observed at cut. Do not backdate a later discovery.
     rows=c.execute("""SELECT group_id,min(seen),array_agg(DISTINCT source),
         (array_agg(data ORDER BY seen,id))[1]
         FROM fg520_events WHERE source<>'health' AND seen BETWEEN %s AND %s
-        AND (%s='ALL' OR data->>'scope' IN ('ALL',%s))
+        AND (NOT %s OR source=ANY(%s::text[])) AND (%s='ALL' OR data->>'scope' IN ('ALL',%s))
         GROUP BY group_id ORDER BY coalesce(max(pub),min(seen)) DESC,min(seen) DESC,group_id LIMIT %s""",
-        (cut-7*DAY,cut,scope,scope,limit)).fetchall()
+        (cut-7*DAY,cut,public_only,list(FEEDS),scope,scope,limit)).fetchall()
     return rows
-def command(cmd,args):
+def command(cmd,args,*,public_only=False):
+    if public_only and cmd!='/events':return 'Owner only.'
     from store56 import connect
     now=time.time_ns()//1000000
     if cmd=='/event':
@@ -127,7 +128,7 @@ def command(cmd,args):
     with connect() as c:
         init(c)
         status=c.execute("SELECT data FROM fg520_events WHERE id='health'").fetchone()
-        rows=recent(c,now,scope)
+        rows=recent(c,now,scope,public_only=public_only)
     out=['5.21 · News research · UTC · scores unchanged']
     if status:
         v=status[0]

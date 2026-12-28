@@ -17,6 +17,9 @@ def market(r,cut,seen):
     if (f.get('delayed') or f.get('minute_proxy') or f.get('cut')!=cut
         or not 0<=cut-f['stamp']<=15000 or not 0<=seen-cut<=5*M):return {}
     d={'cut':cut}
+    study=r.get('scenario523') or {}
+    if study.get('rev')=='523a' and study.get('tags'):
+        d['candidates']=[name+' '+side for name,side in study['tags']]
     obs=r.get('behavior515') or {}
     flow=obs.get('flow')
     end=cut//(5*M)*5*M
@@ -93,6 +96,8 @@ def context(row,t):
     if not row:return 'No prior snapshot within 15m'
     seen,d=row
     parts=['Seen '+stamp(seen)]
+    if d.get('candidates'):
+        parts.append('Candidates at snapshot: '+', '.join(d['candidates'])[:125])
     if 'end' in d and 0<=t-d['end']<=15*M:
         parts.append(f"15m spot/perp {d['spot']:+.1f}/{d['perp']:+.1f}% to {stamp(d['end'])[-5:]}")
         if d['spot']*d['perp']<0:parts.append('Opposing flows')
@@ -125,7 +130,7 @@ def describe(rows,t):
         out.append(line+f" · n={v['count']}")
     return out
 
-def command(asset):
+def command(asset,*,public_only=False):
     from store56 import connect,restore
     if os.getenv('FG_BEFORE_522')=='0':return 'Pre-event study disabled.'
     if asset not in ('BTC','ETH'):return 'Use /before BTC or /before ETH'
@@ -146,7 +151,7 @@ def command(asset):
                    'Last closed bars through '+stamp(cut)]
             lines.extend(describe(rows,cut))
             lines.append(context(prior(c,asset,now),now))
-            for _,seen,_,e in recent(c,now,asset,3):
+            for _,seen,_,e in recent(c,now,asset,3,public_only=public_only):
                 pub=e.get('pub')
                 published=bool(pub and pub<=seen and not e.get('revision') and e['source'] not in LEADS)
                 t=pub if published else seen

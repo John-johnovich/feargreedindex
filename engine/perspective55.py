@@ -372,7 +372,7 @@ class ForwardJournal(Journal):
         if '_social591' in r:
             payload['social591']=r['_social591']
             payload['social_prediction']=r.get('_social_prediction')
-        payload.update({k:r[k] for k in ('fast519','turn517','adaptive516','behavior515','reaction513','windows512','pressure512') if k in r})
+        payload.update({k:r[k] for k in ('scenario523','fast519','turn517','adaptive516','behavior515','reaction513','windows512','pressure512') if k in r})
         if r.get('outlook518'):
             try:
                 from outlook518 import compact
@@ -495,6 +495,11 @@ class ForwardJournal(Journal):
                         sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
         from audit5102 import spaced
         report['audit']=audit.lines()+spaced(stable)
+        try:
+            from scenario523 import audit as check_scenarios
+            report['audit'].extend(check_scenarios(stable))
+        except Exception as exc:
+            report['audit'].append('5.23 audit unavailable · '+type(exc).__name__)
         try:
             from research512 import diagnostics
             report['audit'].extend(diagnostics(stable))

@@ -221,11 +221,14 @@ body:has(#trade57[open]){overflow:hidden}
 <p hidden id="stale518" class="alert">Snapshot over 2 minutes old. Run again.</p>
 <div id="range518"></div>
 <h4>My entry</h4>
+<div class="controls518"><select id="mode523" aria-label="Entry type"><option value="open">Open position</option><option value="plan">Plan only</option><option value="demo">Demo position</option></select></div>
 <div class="controls518"><select id="side518" aria-label="Position side"><option>LONG</option><option>SHORT</option></select>
 <input id="fill513" type="text" inputmode="decimal" aria-label="Fill price in USDT" autocomplete="off" maxlength="14" placeholder="Fill price · USDT">
 <button type="button" id="clear518">Clear</button></div>
+<div class="controls518"><input id="level523" type="text" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="Optional level · USDT" aria-label="Optional support or resistance"></div>
+<div id="room523" aria-live="polite"></div>
 <div id="fillResult" aria-live="polite"></div>
-<p>Entry stays in this session only. Fees and funding excluded.</p>
+<p>Entry and level stay in this session. Boundaries use the snapshot, not the original trade time. Fees and funding excluded.</p>
 </div></details>
 <details hidden id="setup513"><summary id="setupLabel">Level reaction</summary>
 <div class="details-body"><div id="setupBody"></div>
@@ -279,7 +282,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.22.0');
+badge.textContent=badge.textContent.replace('5.6','5.23.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -353,6 +356,7 @@ function showTrade(side){
  const of=n=>(n||0)+' of '+w.n;
  row(card,'Analysis price',money(f.price));
  row(card,'Target '+(side==='long'?'+':'−')+'1.09%',money(r.market_context.targets[side]));
+ room523(card,side,f.price,r.scenario523?.room?.[side]);
  if(fast){
    row(card,'Estimated touch',rate519(fast.estimate[j]));
    row(card,'Observed touches',fast.hits[j]+' of '+fast.n);
@@ -596,6 +600,24 @@ for(const id of ['tf','horizon']){
    else text('quoteAge', $('horizon').value+' outlook');
  };
 }
+function room523(box,side,price,zone){
+ if(!zone)return;
+ const sign=side==='long'?1:-1;
+ row(box,zone.source,money(zone.edge));
+ if(zone.inside){note(box,'Price inside the zone. No clear runway.');return}
+ row(box,sign>0?'Max entry for +1.09%':'Min entry for −1.09%',money(zone.bound));
+ const gap=sign*(zone.edge-target523(price,sign));
+ row(box,gap>=0?'Space after target':'Target beyond level',money(Math.abs(gap)));
+}
+function target523(price,sign){
+ // Four input decimals, rate in basis points, half-up to cents.
+ const units=BigInt(Math.round(price*10000));
+ return Number((units*BigInt(10000+109*sign)+500000n)/1000000n)/100;
+}
+function boundary523(price,sign){
+ const units=BigInt(Math.round(price*10000)),den=BigInt(10000+109*sign);
+ return Number((units*100n+(sign>0?0n:den-1n))/den)/100;
+}
 const fills518=new Map();
 function paths518(){
  const r=result,box=$('range518'),out=$('fillResult');
@@ -617,17 +639,41 @@ function paths518(){
      row(box,label,money(v)+' · '+signed(100*(v/ref-1)));
    note(box,'Historical moves applied to this price. Highs and lows can occur in either order.');
  }else note(box,matched?'No reliable sample for this snapshot.':'Fewer than 8 complete periods or data unavailable.');
+ $('fill513').placeholder=$('mode523').value==='plan'?'Planned entry · USDT':'Fill price · USDT';
  const raw=$('fill513').value.trim().replace(',','.');
- if(!raw)return;
- if(!/^[0-9]{1,8}([.][0-9]{1,4})?$/.test(raw)||Number(raw)<=0){
-   note(out,'Use a positive price without thousands separators.');return;
+ const side=$('side518').value.toLowerCase(),dir=side==='long'?1:-1;
+ const room=$('room523');room.replaceChildren();
+ const valid=x=>/^[0-9]{1,8}([.][0-9]{1,4})?$/.test(x)&&Number(x)>0;
+ const base=valid(raw)?Number(raw):ref;
+ const obstacle=r.scenario523?.room?.[side];
+ if(obstacle){
+   if(!obstacle.inside&&dir*(obstacle.edge-base)<=0)note(room,'Snapshot boundary already behind this entry. Check your own level.');
+   else room523(room,side,base,obstacle);
+ }
+ else note(room,'No verified boundary available for this side.');
+ const manual=$('level523').value.trim().replace(',','.');
+ if(manual){
+   if(!valid(manual))note(room,'Enter a positive level without separators.');
+   else if(dir*(Number(manual)-base)<=0)note(room,dir>0?'Resistance must be above entry.':'Support must be below entry.');
+   else room523(room,side,base,{source:'My level',edge:Number(manual),bound:boundary523(Number(manual),dir)});
+ }
+ if(!raw||!valid(raw)){
+   if(raw)note(out,'Use a positive price without thousands separators.');
+   return;
  }
  const fill=Number(raw),sign=$('side518').value==='LONG'?1:-1;
- const target=Math.round(fill*(1+sign*.0109)*100)/100;
+ const target=target523(fill,sign);
  const crossed=sign*(ref-target)>=0;
  const hits=price=>price>ref?w.high.filter(x=>x>=price-1e-8).length:w.low.filter(x=>x<=price+1e-8).length;
  const freq=price=>hits(price)+' / '+w.n;
- row(out,'Gross ROI at 10×',signed(sign*1000*(ref/fill-1)));
+ const mode=$('mode523').value;
+ if(mode==='plan'){
+   row(out,'Move to planned entry',signed(100*(fill/ref-1)));
+   row(out,'Planned target · 1.09%',money(target));
+   note(out,'No fill assumed. The price can reach the target before the entry.');
+   return;
+ }
+ row(out,(mode==='demo'?'Demo · ':'')+'Gross ROI at 10×',signed(sign*1000*(ref/fill-1)));
  row(out,'Target · '+(sign>0?'+':'−')+'1.09%',money(target));
  row(out,'Move to target',crossed?'At or beyond target':signed(100*(target/ref-1)));
  if(w){
@@ -638,13 +684,15 @@ function paths518(){
 }
 function remember518(){
  if(!result)return;
- fills518.set(result.asset,{price:$('fill513').value,side:$('side518').value});
+ fills518.set(result.asset,{mode:$('mode523').value,price:$('fill513').value,level:$('level523').value,side:$('side518').value});
  paths518();
 }
+$('mode523').onchange=()=>{$('fill513').value='';remember518()};
+$('level523').oninput=remember518;
 $('fill513').oninput=remember518;
 $('side518').onchange=remember518;
 $('period518').onchange=paths518;
-$('clear518').onclick=()=>{$('fill513').value='';remember518()};
+$('clear518').onclick=()=>{$('fill513').value='';$('level523').value='';remember518()};
 function setup513(r){
  const box=$('setupBody'),tf=$('tf').value,k=$('horizon').value,w=r.windows512?.[k];
  $('setup513').hidden=!r.perspective?.price;
@@ -912,7 +960,7 @@ function clearScreen(){if(trade.open)trade.close();pinned=null;panel.hidden=true
  mask='off';
  for(const id of ['tf','horizon']){$(id).disabled=false;for(const o of $(id).options)o.disabled=false}
  text('quoteAge',$('horizon').value+' outlook');
- $('fill513').value='';$('fillResult').replaceChildren();$('paths518').hidden=true;$('setup513').hidden=true;result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
+ $('level523').value='';$('room523').replaceChildren();$('fill513').value='';$('fillResult').replaceChildren();$('paths518').hidden=true;$('setup513').hidden=true;result=null; text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  for(const id of ['price','priceTile','targetTile','coverage','dxy','oi','funding','longValue','shortValue'])text(id,'—');
  $('dashboard').classList.remove('hasTargets');updateAge(null);text('snapshotAt','No snapshot');text('change','Market snapshot');text('coverageMeta','');text('targetMeta','');text('dxyMeta','Daily data');
  text('longHint','Not calculated');text('shortHint','Not calculated');text('conclusion','Choose candles and forecast, then run analysis.');
@@ -923,9 +971,9 @@ function render(r){
  panel.hidden=true;
  if(r.dashboard_version!=='4.6')throw Error('inactive');
  $('dashboard').classList.remove('waiting');$('outlook').hidden=true;$('pairPanel').hidden=true;
- $('fill513').value='';$('fillResult').replaceChildren();result=r;asset=r.asset;
+ $('level523').value='';$('room523').replaceChildren();$('fill513').value='';$('fillResult').replaceChildren();result=r;asset=r.asset;
  const prev=fills518.get(asset);
- $('fill513').value=prev?.price||'';$('side518').value=prev?.side||'LONG';
+ $('mode523').value=prev?.mode||'open';$('level523').value=prev?.level||'';$('fill513').value=prev?.price||'';$('side518').value=prev?.side||'LONG';
  q('.asset').forEach(b=>{b.classList.toggle('active',b.dataset.asset===asset);b.setAttribute('aria-pressed',String(b.dataset.asset===asset))});
  text('pair',asset+'/USDT · Binance perpetual');text('priceLabel',asset+' Price');
  if(!Number.isFinite(r.price))text('pair',asset+'/USDT · spot ticker unavailable');

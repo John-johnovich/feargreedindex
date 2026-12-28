@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.22.0'
+VERSION='5.23.0'
 HORIZONS=('15m','1','2','4','6')
 LABELS=('15M','1H','2H','4H','6H')
 
@@ -122,6 +122,11 @@ def runs(journal,cmd,before):
         if turn.get('rev')=='517a':
             pair=turn['scores']['6h']
             out.append(f"5.17 shadow · {turn['state']} · {turn['gap']} · mirror 6h L {100*pair['long'][1]:.1f}% / S {100*pair['short'][1]:.1f}%")
+        if p.get('scenario523'):
+            try:
+                from scenario523 import summary
+                out.append(summary(p['scenario523']))
+            except Exception:out.append('5.23 study unavailable')
         if p.get('reaction513'):
             labels=[tf+' '+e['source']+' '+e['kind']+' '+e['side']+' '+e['flow']+('' if e['holds'] else ' lost')
                     for tf,g in p['reaction513'].items() for e in g['events']]
