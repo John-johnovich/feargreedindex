@@ -4,6 +4,7 @@ from datetime import datetime,timezone
 from urllib.parse import urlsplit
 
 DAY=86400000
+CHANNELS={'tg_kv':'kopeechkav','tg_mt':'markettwits'}
 FEEDS={'fed_policy':'Fed policy','fed_speeches':'Fed speech','bls':'BLS','boj':'BoJ','sec':'SEC'}
 LEADS={'mt':'MarketTwits','kv':'Kopeechka','own':'Owner'}
 RULES=[
@@ -129,7 +130,13 @@ def command(cmd,args,*,public_only=False):
         init(c)
         status=c.execute("SELECT data FROM fg520_events WHERE id='health'").fetchone()
         rows=recent(c,now,scope,public_only=public_only)
-    out=['5.21 · News research · UTC · scores unchanged']
+        delivered=[] if public_only else c.execute(
+            "SELECT DISTINCT ON (source) source,seen,data->>'ingest' FROM fg520_events WHERE source=ANY(%s::text[]) ORDER BY source,seen DESC",
+            (list(CHANNELS),)).fetchall()
+    out=['5.24 · News research · UTC · scores unchanged']
+    if not public_only:
+        latest={k:mode+' '+stamp(t) for k,t,mode in delivered}
+        out.extend('@'+name+' · '+latest.get(k,'no posts received') for k,name in CHANNELS.items())
     if status:
         v=status[0]
         missing=[(FEEDS[k]+' '+v.get('errors',{}).get(k,'')).strip() for k in FEEDS if k not in v['available']]
@@ -139,9 +146,9 @@ def command(cmd,args,*,public_only=False):
     else:out.append('No RSS scan recorded yet.')
     for _,seen,sources,e in rows:
         manual=e['source'] in LEADS
-        names=', '.join({**FEEDS,**LEADS}[k] for k in sources)
+        names=', '.join({**FEEDS,**LEADS,**CHANNELS}[k] for k in sources)
         label='Unverified note' if manual else ('Published '+stamp(e['pub']) if e['pub'] else 'Publication time unknown')
-        topic=event(e['source'],e['title'],seen,scope=e['scope'])['topic']
+        topic=e['topic'] if e['source'] in CHANNELS else event(e['source'],e['title'],seen,scope=e['scope'])['topic']
         if topic in FEEDS.values():topic='Official release'
         out.append(f"{names} · {e['scope']} · {topic}\n{label} · seen {stamp(seen)}\n{e['title'][:155]}")
     if not rows:out.append('No events in the last 7 days.')
