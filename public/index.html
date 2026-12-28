@@ -186,7 +186,7 @@ body:has(#trade57[open]){overflow:hidden}
 <symbol id="playIcon" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
 </defs></svg>
 <main class="waiting" id="dashboard">
-<header><div class="brand-icon"><svg class="ico"><use href="#logo"/></svg></div><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.6</div></header>
+<header><button class="brand-icon" id="profile525" aria-label="My account and guide" type="button" style="padding:0"><svg class="ico"><use href="#logo"/></svg></button><div><div class="brand">FEAR &amp; GREED</div><small>Personal Market Intelligence</small></div><div class="topbadge">PILOT 5.6</div></header>
 <div class="toolbar"><div class="assets" aria-label="Asset"><button class="asset active" data-asset="BTC" aria-pressed="true">BTC</button><button class="asset" data-asset="ETH" aria-pressed="false">ETH</button></div><label class="tf">Candles <select id="tf" aria-label="Chart timeframe"><option value="15m">15M</option><option value="1h">1H</option><option value="4h">4H</option></select></label><label class="tf">Forecast <select id="horizon"><option value="15m">15M</option><option value="1h">1H</option><option value="2h">2H</option><option value="4h">4H</option><option value="6h" selected>6H</option></select></label></div>
 <div class="price-row"><div><div class="pair" id="pair">BTC/USDT · Binance perpetual</div><div class="price" id="price">—</div><small id="change">Market snapshot</small></div><div class="stamp right"><div id="snapshotAt">No snapshot</div><div id="quoteAge">6h outlook</div></div></div>
 <div class="chart-panel empty" id="chartPanel">
@@ -239,7 +239,18 @@ body:has(#trade57[open]){overflow:hidden}
 <details hidden id="levelsPanel"><summary>Author levels &amp; history</summary><div class="details-body" id="levelDetails">No result yet.</div></details>
 <details hidden><summary>Research · hourly comparison</summary><div class="details-body" id="marketDetails">No result yet.</div></details>
 <details hidden><summary>News &amp; events</summary><div class="details-body" id="news">No result yet.</div></details>
-</main><dialog id="trade57" aria-labelledby="title57"><div id="grip57"><strong id="title57"></strong><button type="button" id="close57">Close</button></div><div id="age57" hidden></div><div id="body57"></div></dialog>
+</main>
+<dialog id="account525" style="width:min(420px,94vw);max-height:86dvh;overflow:auto;background:#101621;color:#eef2f7;border:1px solid #414957;border-radius:18px;padding:20px;line-height:1.5;overflow-wrap:anywhere">
+<form method="dialog"><button style="float:right;padding:6px 12px" aria-label="Close account">×</button></form>
+<small style="color:#ecc16c">FEAR &amp; GREED</small><h2 style="margin:6px 0 12px">My account</h2>
+<div id="tier525" role="status"></div><div id="shop525"></div>
+<h3>Reading the chart</h3>
+<p>Explore BTC and ETH scenarios using past price moves, volume and market levels. The indicator never places orders.</p>
+<p><b style="color:#79dac6">S · Support</b> marks a possible floor.<br><b style="color:#f48a98">R · Resistance</b> marks a possible ceiling.</p>
+<p><b>Candles</b> changes the chart. <b>Forecast</b> sets the time allowed to reach a target.</p>
+<p><b>LONG / SHORT</b> estimate how often price touches +1.09% or −1.09%. Both or neither can occur. Closing direction is separate.</p>
+<p><b>Risk</b> flags possible obstacles. <b>Coverage</b> shows available sources. Historical estimates do not guarantee returns.</p>
+</dialog><dialog id="trade57" aria-labelledby="title57"><div id="grip57"><strong id="title57"></strong><button type="button" id="close57">Close</button></div><div id="age57" hidden></div><div id="body57"></div></dialog>
 <script>
 window.addEventListener('error',()=>{document.getElementById('status').textContent='Unable to display this snapshot. Reload the page.'});
 </script>
@@ -261,6 +272,37 @@ async function api(op,fields={}){
   return await r.json()
  }finally{clearTimeout(timer)}
 }
+async function account525(){
+ const panel=$('account525'),box=$('shop525');
+ if(!panel.open)panel.showModal();
+ box.replaceChildren();text('tier525','Checking access…');
+ try{
+  const a=await api('account'), offers=a.offers||{};
+  text('tier525',a.owner?'Owner · Research':a.expires>Date.now()/1000?'Pro until '+new Date(a.expires*1000).toLocaleString():'Basic · No active Pro pass');
+  if(a.owner)return;
+  if(offers.pass)note(box,'Pro · median adverse move in similar impulses, when available. 30 days, no automatic renewal.');
+  if(offers.tip)note(box,'Support is optional and grants no extra access.');
+  if(a.terms)note(box,a.terms);
+  if(a.support)note(box,'Support · '+a.support);
+  for(const [kind,amount] of Object.entries(offers)){
+   const btn=document.createElement('button');
+   btn.style.cssText='display:block;width:100%;padding:12px;margin:8px 0;color:#efc16b';
+   btn.textContent=(kind==='pass'?'Get Pro':'Support the project')+' · '+amount+' Stars';
+   btn.onclick=async()=>{
+    btn.disabled=true;
+    try{
+     const bill=await api('invoice',{kind});
+     tg.openInvoice(bill.url,status=>{
+      btn.disabled=false;
+      if(status==='paid'||status==='pending')text('tier525','Reopen account to verify payment. Run a new analysis after activation.');
+     });
+    }catch(e){btn.disabled=false;text('tier525','Invoice unavailable. Reopen in Telegram.');}
+   };
+   box.append(btn);
+  }
+ }catch(e){text('tier525','Access unavailable. Reopen in Telegram.');}
+}
+$('profile525').onclick=account525;
 async function fetchResult(name){
  return api('run',{asset:name,version:'5.6'});
 }
@@ -282,7 +324,7 @@ function note(parent,value){const p=document.createElement('p');p.textContent=va
 function showDetails(id){$(id).open=true;$(id).scrollIntoView({behavior:'smooth',block:'nearest'})}
 // Keep the 5.6 request contract and the local launcher's badge prefix.
 const badge=document.querySelector('.topbadge');
-badge.textContent=badge.textContent.replace('5.6','5.23.0');
+badge.textContent=badge.textContent.replace('5.6','5.25.0');
 const trade=$('trade57'), grip=$('grip57');
 const money=x=>'$'+fmt(Number(x));
 const colors57={LONG:'var(--green)',SHORT:'var(--red)',High:'var(--red)',Poor:'var(--red)',Standard:'var(--green)',Favorable:'var(--green)',Elevated:'#ffad66',Moderate:'#efc16d'};
@@ -374,10 +416,21 @@ function showTrade(side){
  }
  if(v?.obstacle)row(card,'On the way · '+v.obstacle.label,v.obstacle.inside?'At entry':money(v.obstacle.edge));
  if(key==='6h'&&v)row(card,'Entry / risk',v.entry+' / '+v.risk);
+ const adverse=r.pro525?.mae?.[key]?.[side];
+ if(adverse)row(card,'Pro · median adverse move · '+r.pro525.n+' impulses',adverse.map(x=>x.toFixed(2)+'%').join(' – '));
  note(card,'Historical matches · before fees and funding.');
  if(r.researchAccess){
  const panel=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
  panel.className='research515';head.textContent='Research · model diagnostics';body.className='details-body';panel.append(head,body);card.append(panel);
+ const study=r.trajectory524, paths=study?.matches?.[key]?.[side];
+ if(paths){
+   row(body,'Similar impulses · study only',study.n+' of '+study.total);
+   for(const [k,label] of Object.entries({direct:'Target before 0.50% pullback',dip:'Target after pullback, before opposite',reversal:'Opposite target first, then ours',opposite:'Opposite target only',neither:'Neither reached',unclear:'Order unclear'}))
+     row(body,label,(paths[k]||0)+' / '+study.n);
+   const [lo,hi]=study.mae[key][side].map(v=>v.toFixed(2)+'%');
+   row(body,'Median adverse move to target or expiry',lo===hi?lo:lo+' – '+hi);
+   row(body,'Before pullback · full group',(study.base[key][side].direct||0)+' / '+study.total);
+ }
  if(fast){
    row(body,'15m pool / selected',fast.total+' / '+fast.n);
    row(body,'1h realized volatility',percent(fast.rv,2));

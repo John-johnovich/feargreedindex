@@ -372,7 +372,7 @@ class ForwardJournal(Journal):
         if '_social591' in r:
             payload['social591']=r['_social591']
             payload['social_prediction']=r.get('_social_prediction')
-        payload.update({k:r[k] for k in ('scenario523','fast519','turn517','adaptive516','behavior515','reaction513','windows512','pressure512') if k in r})
+        payload.update({k:r[k] for k in ('trajectory524','scenario523','fast519','turn517','adaptive516','behavior515','reaction513','windows512','pressure512') if k in r})
         if r.get('outlook518'):
             try:
                 from outlook518 import compact
@@ -384,9 +384,14 @@ class ForwardJournal(Journal):
             payload.update(version=VERSION,skips=r['_audit'])
             if not stats.get('samples') or stats.get('minute_proxy'):
                 payload['skips']['base']='minute proxy' if stats.get('minute_proxy') else 'no matches'
+        try:
+            from behavior525 import classify
+            flags=classify(payload)
+            if flags:payload['behavior525']=flags
+        except Exception:payload.setdefault('skips',{})['behavior525']='invalid inputs'
         from journal_416 import encode
         # Keep the actual forecast even when an optional experiment cannot be encoded.
-        for key in ('fast519','outlook518','turn517','adaptive516','behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
+        for key in ('behavior525','trajectory524','scenario523','fast519','outlook518','turn517','adaptive516','behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
             if key not in payload:continue
             try:encode(payload[key])
             except (ValueError,TypeError,OverflowError):
@@ -495,6 +500,14 @@ class ForwardJournal(Journal):
                         sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
         from audit5102 import spaced
         report['audit']=audit.lines()+spaced(stable)
+        try:
+            from behavior525 import audit as counter525
+            report['audit'].extend(counter525(stable))
+        except Exception as exc:report['audit'].append('5.25 unavailable · '+type(exc).__name__)
+        try:
+            from trajectory524 import audit as audit524
+            report['audit'].extend(audit524(stable))
+        except Exception as exc:report['audit'].append('5.24 unavailable · '+type(exc).__name__)
         try:
             from scenario523 import audit as check_scenarios
             report['audit'].extend(check_scenarios(stable))

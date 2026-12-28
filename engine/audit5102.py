@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.23.0'
+VERSION='5.25.0'
 HORIZONS=('15m','1','2','4','6')
 LABELS=('15M','1H','2H','4H','6H')
 
@@ -122,6 +122,13 @@ def runs(journal,cmd,before):
         if turn.get('rev')=='517a':
             pair=turn['scores']['6h']
             out.append(f"5.17 shadow · {turn['state']} · {turn['gap']} · mirror 6h L {100*pair['long'][1]:.1f}% / S {100*pair['short'][1]:.1f}%")
+        if p.get('behavior525'):
+            d=p['behavior525']
+            out.append(f"5.25 · {d['lead']} lead · fast {d['fast']} · counter study {int(d['candidate'])}")
+        if p.get('trajectory524'):
+            study=p['trajectory524']
+            pair=study['matches']['6h']
+            out.append(f"5.24 · {study['n']}/{study['total']} motifs · 6h before 0.5% L {pair['long'].get('direct',0)} S {pair['short'].get('direct',0)}")
         if p.get('scenario523'):
             try:
                 from scenario523 import summary

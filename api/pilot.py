@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'engine'))
 from access56 import authenticated_id,redis
 from compute56 import handle_message
+import stars525 as stars
 from store56 import run,CloudJournal,connect,stage,GuestJournal,test_table,settle_test
 
 def cfg():
@@ -27,6 +28,9 @@ def cfg():
 class Guests:
     def __init__(self,prefix):self.name=prefix+'guest'
     def subscriber(self,uid):
+        try:
+            if stars.expiry(uid)>time.time():return True
+        except Exception:pass
         channel=os.getenv('FG_CHANNEL_ID','').strip()
         if not re.fullmatch(r'(?:-100[0-9]{5,16}|@[a-zA-Z][a-zA-Z0-9_]{4,31})',channel):return False
         member=telegram('getChatMember',chat_id=channel,user_id=int(uid))
@@ -95,17 +99,43 @@ def dispatch(d,headers):
         name=prefix+'update:'+str(uid)
         if redis('SET',name,'1','NX','EX',86400):
             try:
-                handle_message(telegram,SimpleNamespace(forward=CloudJournal()),int(owner),url,d.get('message') or {},guests)
+                if stars.handle(d,telegram,connect,int(time.time())):pass
+                elif d.get('channel_post'):
+                    from telegram524 import capture
+                    capture(d['channel_post'])
+                else:handle_message(telegram,SimpleNamespace(forward=CloudJournal()),int(owner),url,d.get('message') or {},guests)
             except Exception:
                 redis('DEL',name)
                 raise
         return 200,{'ok':True}
+    if d.get('op') in ('account','invoice'):
+        account=authenticated_id(d.get('auth'),key)
+        if not account or not re.fullmatch('[1-9][0-9]{0,15}',account):return 401,{}
+        if d['op']=='account':
+            return 200,dict(expires=stars.expiry(account),offers=stars.offers(),owner=account==owner,
+                            terms=os.getenv('FG_TERMS',''),support=os.getenv('FG_SUPPORT',''))
+        kind=d.get('kind')
+        if kind not in ('tip','pass') or kind not in stars.offers():return 400,{}
+        if not redis('SET',prefix+'invoice:'+account,'1','NX','EX',10):return 429,{}
+        with connect() as db:bill=stars.invoice(db,account,kind,int(time.time()))
+        return 200,{'url':telegram('createInvoiceLink',**bill)}
     asset=d.get('asset')
     if asset not in ('BTC','ETH'):return 400,{}
     op=d.get('op')
     subscriber=False
     probe=op=='probe'
-    if probe:
+    if op=='web525':
+        shared=os.getenv('WEB_SHARED_KEY','')
+        payer,nonce,stamp=(d.get(k) for k in ('payer','nonce','stamp'))
+        if (len(shared)<40 or type(stamp)!=int or abs(time.time()-stamp)>60 or
+            not re.fullmatch('0x[0-9A-Fa-f]{40}',str(payer)) or not re.fullmatch('[0-9a-f]{48}',str(nonce))):return 403,{}
+        expected=hmac.digest(shared.encode(),f'{payer}|{asset}|{nonce}|{stamp}'.encode(),'sha256').hex()
+        if not hmac.compare_digest(expected.encode(),str(d.get('signature')).encode()):return 403,{}
+        if not redis('SET',prefix+'nonce525:'+nonce,'1','NX','EX',130):return 403,{}
+        account='web'+hashlib.sha256(payer.lower().encode()).hexdigest()
+        if not redis('SET',prefix+'web525:'+account,'1','NX','EX',30):return 429,{}
+        subscriber=True
+    elif probe:
         stamp=d.get('stamp')
         if type(stamp)!=int or abs(time.time()-stamp)>90:return 403,{}
         signed=f'{url}|{asset}|{stamp}'
@@ -156,6 +186,11 @@ def dispatch(d,headers):
                 levels=len((r.get('author_levels') or {}).get('levels') or []),
                 hourly=(r.get('research') or {}).get('status'),elapsed_s=round(time.time()-cut/1000,1),
                 proof=hmac.digest(token.encode(),('ready|'+signed+'|'+str(ok)).encode(),'sha256').hex())
+        if op=='web525':
+            if not f.get('samples') or f.get('delayed') or f.get('minute_proxy'):return 502,{}
+            study=r.get('trajectory524') or {}
+            return 200,dict(asset=asset,price=f['price'],cut=f['cut'],n=f['samples'],
+                long=f['long']['pct'],short=f['short']['pct'],mae=study.get('mae',{}).get('6h'),motifs=study.get('n'))
         if not subscriber and account!=owner and guests.call('guest')['guest']!=account:return 401,{}
         if not f:return 502,{}
         if account!=owner and not ticket:r['receipt']=log_state
@@ -165,6 +200,12 @@ def dispatch(d,headers):
             except Exception:research=False
         r['researchAccess']=research
         if not research:
+            study=r.get('trajectory524')
+            if study and (stars.offers().get('pass') or os.getenv('FG_PASS_READ')=='1'):
+                try:
+                    if stars.expiry(account)>time.time():
+                        r['pro525']={'n':study['n'],'mae':study['mae']}
+                except Exception:pass
             if 'scenario523' in r:
                 r['scenario523']={'room':r['scenario523']['room']}
             for key in ('metrics','analysis','path_risk','drawdown_curve','regimes','synthesis','validation','target_speed'):
@@ -185,7 +226,7 @@ def dispatch(d,headers):
                 levels.pop('excluded',None)
                 for l in levels['levels']:l.pop('forecasts',None)
             if r.get('fast519'):r['fast519']={k:v for k,v in r['fast519'].items() if k not in ('studies','background')}
-            for k in ('receipt_detail','horizons511','intraday','pressure512','turn517','adaptive516','behavior515','research','context58'):
+            for k in ('trajectory524','receipt_detail','horizons511','intraday','pressure512','turn517','adaptive516','behavior515','research','context58'):
                 r.pop(k,None)
             if isinstance((r.get('assessment') or {}).get('pair'),dict):r['assessment']['pair'].pop('study',None)
             for group in (r.get('reaction513') or {}).values():group.pop('flows',None)

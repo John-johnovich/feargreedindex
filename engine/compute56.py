@@ -165,6 +165,13 @@ def calculate(app,asset,cut):
             else:trace['scenario']='stale quote'
         except Exception as exc:trace['scenario']=type(exc).__name__
 
+        try:
+            from trajectory524 import build as trajectories
+            study=trajectories(price[2][0],f)
+            if study:r['trajectory524']=study
+            else:trace['trajectory']='stale or insufficient comparable windows'
+        except Exception as exc:trace['trajectory']=type(exc).__name__
+
     if getattr(app,'forward',None):
         if not price or len(price)<3:trace['studies']='missing minute data'
         r['_audit']=trace
@@ -214,7 +221,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.23.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.25.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 
@@ -277,11 +284,30 @@ def handle_message(api,app,owner,url,m,bridge=None):
     if c.get('type')!='private' or not uid or uid!=m.get('from',{}).get('id'):
         return
     if not -30<=time.time()-m.get('date',0)<180:return
+    if m.get('forward_origin') or m.get('forward_date'):
+        if uid!=owner:return
+        from telegram524 import capture
+        try:status=capture(m,forward=True)
+        except Exception:status='News write failed. Please retry.'
+        return api('sendMessage',chat_id=uid,text=status,disable_web_page_preview=True)
     command=(m.get('text') or '').strip().split(maxsplit=1)
     if not command:return
     cmd=command[0]
     def reply(text):
         api('sendMessage',chat_id=uid,text=text)
+    if cmd in ('/terms','/paysupport','/help'):
+        import os
+        return reply(os.getenv('FG_TERMS' if cmd=='/terms' else 'FG_SUPPORT') or 'Contact the channel owner.')
+    if cmd in ('/plan','/fill','/exit','/miss','/plans','/mystats'):
+        if uid!=owner:return reply('Owner only.')
+        from plans525 import command as personal
+        from store56 import connect
+        try:
+            with connect() as db:
+                result=personal(db,cmd,command[1] if len(command)>1 else '',int(time.time()*1000),m['message_id'])
+        except Exception:result='Plan ledger unavailable. Check /plans.'
+        for start in range(0,len(result),3600):reply(result[start:start+3600])
+        return
     if cmd=='/id':
         return reply(f'Your Telegram ID: {uid}')
     if cmd in ('/events','/event','/impact','/before'):
@@ -293,7 +319,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         scope={'public_only':True} if guest_read else {}
         import os
         if os.getenv('FG_NEWS_520')=='0':return reply('News ledger disabled.')
-        if m.get('forward_origin') or m.get('forward_date'):return reply('Use your own factual note.')
         try:
             arg=command[1] if len(command)>1 else ''
             if cmd=='/before':
@@ -317,8 +342,13 @@ def handle_message(api,app,owner,url,m,bridge=None):
         if uid!=owner:
             if cmd=='/start' and bridge and hasattr(bridge,'subscriber') and bridge.call('guest').get('guest')!=str(uid) and bridge.subscriber(uid):
                 return api('sendMessage',chat_id=uid,text='Fear & Greed · Subscriber access',
-                    reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5230'}}]]})
+                    reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5250'}}]]})
             if not bridge or bridge.call('guest').get('guest')!=str(uid):
+                if cmd=='/start':
+                    from stars525 import offers
+                    if offers().get('pass'):
+                        return api('sendMessage',chat_id=uid,text='Fear & Greed · Open the logo for access options. /terms · /paysupport',
+                            reply_markup={'inline_keyboard':[[{'text':'Open account','web_app':{'url':url+'/?v=56&ui=5250'}}]]})
                 return reply(f'Fear & Greed is in private testing. Your Telegram ID: {uid}')
             if cmd in ('/journal_on','/journal_off','/journal_status'):
                 return reply(bridge.consent(str(uid),cmd)+'\n'+guest_info)
@@ -354,6 +384,6 @@ def handle_message(api,app,owner,url,m,bridge=None):
         api('sendMessage',chat_id=owner,text=message)
     else:
         api('sendMessage',chat_id=uid,text=('Fear & Greed · Personal Market Intelligence' if uid==owner else guest_info),
-            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5230'}}]]})
+            reply_markup={'inline_keyboard':[[{'text':'Open indicator','web_app':{'url':url+'/?v=56&ui=5250'}}]]})
 
 
