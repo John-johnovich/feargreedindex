@@ -148,6 +148,14 @@ def evaluate(records):
                                     ('turn517',['direct','mirror'])]:
                     scores = (p.get(model) or {}).get('scores',{}).get(h,{}).get(s) or []
                     candidates.update(zip(names,scores))
+                shadow = p.get('calibration527')
+                if isinstance(shadow,dict) and shadow.get('rev')=='527a':
+                    scores = shadow.get('scores')
+                    cell = scores.get(h) if isinstance(scores,dict) else None
+                    values = cell.get(s) if isinstance(cell,dict) else None
+                    if (isinstance(values,list) and len(values)==2 and
+                            all(type(v) in (float,int) and 0<=v<=1 for v in values)):
+                        candidates.update(zip(('global527','regime527'),values))
                 for name,v in candidates.items():
                     if v is not None and 0<=v<=1:
                         comp[name].append(((d['events'][s]-o[s])**2,(v-o[s])**2))
@@ -168,6 +176,9 @@ def evaluate(records):
                     cell[side]=dict(n=len(values),bias_pp=100*mean(x-y for x,y in values))
             if cell:
                 result['by_regime'][label]=cell
+        if h=='6h' and any(p.get('calibration527') for _,_,p,_ in rows):
+            from calibration527 import segment_scores
+            result['segments527']=segment_scores(rows)
         latest=rows[-1][0]
         previous=[d for d,*_ in rows[:-1] if d['source']==latest['source']]
         result['latest']={'source':latest['source'],'prior_n':len(previous)}
@@ -204,4 +215,15 @@ def report(records):
             if cells:
                 line+=' · S forecast minus hit pp '+', '.join(cells)
         lines.append(line)
+        paired = []
+        for side in SIDES:
+            models = r['paired'][side]
+            if 'regime527' in models:
+                a,b = models['global527'],models['regime527']
+                paired.append(f"{side[0].upper()} {a['card']:.5f}/{a['other']:.5f}/{b['other']:.5f} ({a['n']})")
+        if paired:
+            lines.append('5.27 shadow · Brier card/global/regime · '+' · '.join(paired))
+        for tag,values in r.get('segments527',{}).items():
+            cell=' · '.join(f'{s[0].upper()} {delta:+.5f} ({n})' for s,(n,delta) in values.items())
+            lines.append(f'6h {tag} · Brier shadow minus card · {cell}')
     return ['5.26 · Brier card/background (paired n) · spaced by horizon',*lines] if lines else []

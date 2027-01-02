@@ -398,9 +398,19 @@ class ForwardJournal(Journal):
                 payload.setdefault('skips',{})['validation526']='no valid windows'
         except Exception as exc:
             payload.setdefault('skips',{})['validation526']=type(exc).__name__
+        if payload.get('validation526'):
+            try:
+                from calibration527 import predict
+                shadow = predict(r['asset'], stats['cut'], payload)
+                if shadow:
+                    payload['calibration527'] = shadow
+                else:
+                    payload.setdefault('skips', {})['calibration527'] = 'no comparable inputs'
+            except Exception as exc:
+                payload.setdefault('skips', {})['calibration527'] = type(exc).__name__
         from journal_416 import encode
         # Keep the actual forecast even when an optional experiment cannot be encoded.
-        for key in ('validation526','behavior525','trajectory524','scenario523','fast519','outlook518','turn517','adaptive516','behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
+        for key in ('calibration527','validation526','behavior525','trajectory524','scenario523','fast519','outlook518','turn517','adaptive516','behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
             if key not in payload:continue
             try:encode(payload[key])
             except (ValueError,TypeError,OverflowError):
