@@ -232,7 +232,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.26.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.26.1 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 

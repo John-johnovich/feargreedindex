@@ -153,6 +153,21 @@ def evaluate(records):
                         comp[name].append(((d['events'][s]-o[s])**2,(v-o[s])**2))
             result['paired'][s] = {name:dict(n=len(a),card=mean(x for x,y in a),
                 other=mean(y for x,y in a)) for name,a in comp.items()}
+        # Split only after the common time grid is frozen. Never pick a second
+        # overlapping observation just because its regime was different.
+        result['by_regime']={}
+        for label in ('Rising','Range','Falling','unknown'):
+            cohort=[(d,o) for d,o,p,_ in rows if
+                    ((p.get('adaptive516') or {}).get('regime') or 'unknown')==label]
+            if not cohort:
+                continue
+            cell={}
+            for side in SIDES:
+                values=[(d['events'][side],o[side]) for d,o in cohort if side in o]
+                if values:
+                    cell[side]=dict(n=len(values),bias_pp=100*mean(x-y for x,y in values))
+            if cell:
+                result['by_regime'][label]=cell
         latest=rows[-1][0]
         previous=[d for d,*_ in rows[:-1] if d['source']==latest['source']]
         result['latest']={'source':latest['source'],'prior_n':len(previous)}
@@ -172,9 +187,21 @@ def report(records):
             p = r['paired'][s].get('background')
             return f"{p['card']:.5f}/{p['other']:.5f} ({p['n']})" if p else '—'
         line=f"{key} · L {show('long')} · S {show('short')}"
+        def calibration(side):
+            e=r['events'].get(side)
+            return f"{e['expected']:.1%}→{e['observed']/e['n']:.1%} ({e['n']})" if e else '—'
+        line+=f" · forecast→hit L {calibration('long')} S {calibration('short')}"
         last=r['latest']
         if last['prior_n']:
             line+=' · Δ pp L/S '+ '/'.join(f"{last[s]['delta_pp']:+.2f}" for s in SIDES)
             line+=' · rank '+ '/'.join(f"{last[s]['percentile']:.0f}" for s in SIDES)+f" ({last['prior_n']})"
+        if key.endswith((' 2h',' 4h',' 6h')):
+            cells=[]
+            for name,c in r['by_regime'].items():
+                x=c.get('short')
+                if x:
+                    cells.append(f"{name} {x['bias_pp']:+.1f} ({x['n']})")
+            if cells:
+                line+=' · S forecast minus hit pp '+', '.join(cells)
         lines.append(line)
     return ['5.26 · Brier card/background (paired n) · spaced by horizon',*lines] if lines else []
