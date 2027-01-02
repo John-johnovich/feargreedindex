@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 
-VERSION='5.25.0'
+VERSION='5.26.0'
 HORIZONS=('15m','1','2','4','6')
 LABELS=('15M','1H','2H','4H','6H')
 
@@ -101,12 +101,18 @@ def runs(journal,cmd,before):
         rows=db.execute('SELECT id,asset,start,ready,payload,state,actual FROM runs'+(' WHERE id<?' if before else '')+' ORDER BY id DESC LIMIT 7',
                         (int(before),) if before else ()).fetchall()
     code={'long':'L','short':'S','flat':'flat','tie':'tie'}
-    out=[f'Server {VERSION} · UTC · 15M 1H 2H 4H 6H · forecast/actual']
+    out=[f'Server {VERSION} · UTC · 15M 1H 2H 4H 6H · forecast/actual · legacy flow/joint/base closes']
     for uid,asset,t,ready,raw,state,actual in rows[:6]:
         p=json.loads(raw or '{}')
         y=json.loads(actual or '{}')
         out.append(f'#{uid} {asset} · {version(p)} · {state} · {stamp(t)}')
         out.append('  '.join(code.get(a,'–')+'/'+code.get(b,'–') for a,b in zip(directions(p),outcomes(y))))
+        windows=(p.get('validation526') or {}).get('windows',{})
+        if windows:
+            def card(w):
+                e=w['events']
+                return f"{e['long']:.2%}/{e['short']:.2%}"
+            out.append('Cards L/S · '+' · '.join(h+' '+card(windows[h]) for h in ('15m','1h','2h','4h','6h') if h in windows))
         stats=p.get('stats') or {}
         if stats.get('price') and leader_values(stats):
             out.append(f"Ref {stats['price']:,.2f} · 6h touches L {stats['long']['pct']:.1f}% / S {stats['short']['pct']:.1f}% · first {y.get('first') or '—'}")

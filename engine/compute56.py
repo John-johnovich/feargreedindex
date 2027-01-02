@@ -116,7 +116,8 @@ def calculate(app,asset,cut):
             trace['outlook']=type(exc).__name__
         try:
             from fast519 import predict as fast
-            fast_result=fast(price[2][0],f,r.get('windows512'),r.get('outlook518'))
+            selected526=[]
+            fast_result=fast(price[2][0],f,r.get('windows512'),r.get('outlook518'),selected=selected526)
             if fast_result:r['fast519']=fast_result
             else:trace['fast']='stale reference or insufficient 15m history'
         except Exception as exc:
@@ -174,6 +175,14 @@ def calculate(app,asset,cut):
 
     if getattr(app,'forward',None):
         if not price or len(price)<3:trace['studies']='missing minute data'
+        if price and len(price)>2 and r.get('windows512'):
+            try:
+                from validation526 import background,fast_order
+                if r.get('fast519'):
+                    r['_order526']=fast_order(price[2][0],selected526)
+                r['_background526']=background(price[2][0])
+            except Exception as exc:
+                trace['background526']=type(exc).__name__
         r['_audit']=trace
         r['_two5101']=two
         r['_sources57']=sections
@@ -212,6 +221,8 @@ def calculate(app,asset,cut):
             r['receipt']='write_failed'
             r['receipt_detail']=stage+' / '+code
         finally:
+            r.pop('_order526',None)
+            r.pop('_background526',None)
             r.pop('_audit',None)
             r.pop('_two5101',None)
             r.pop('_flow510',None)
@@ -221,7 +232,7 @@ def calculate(app,asset,cut):
             r.pop('_social_prediction',None)
     if r.get('perspective'):
         stats=r['perspective']
-        print(asset,'· 5.25.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
+        print(asset,'· 5.26.0 ·',stats['price'],'·',stats['samples'],'matches ·',live.iso(cut),flush=True)
         stats.pop('starts',None)
     return original
 

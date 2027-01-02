@@ -389,9 +389,18 @@ class ForwardJournal(Journal):
             flags=classify(payload)
             if flags:payload['behavior525']=flags
         except Exception:payload.setdefault('skips',{})['behavior525']='invalid inputs'
+        try:
+            from validation526 import REV,build
+            windows=build(payload,r.get('_background526'),r.get('_order526'))
+            if windows:
+                payload['validation526']=dict(rev=REV,windows=windows)
+            else:
+                payload.setdefault('skips',{})['validation526']='no valid windows'
+        except Exception as exc:
+            payload.setdefault('skips',{})['validation526']=type(exc).__name__
         from journal_416 import encode
         # Keep the actual forecast even when an optional experiment cannot be encoded.
-        for key in ('behavior525','trajectory524','scenario523','fast519','outlook518','turn517','adaptive516','behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
+        for key in ('validation526','behavior525','trajectory524','scenario523','fast519','outlook518','turn517','adaptive516','behavior515','reaction513','windows512','pressure512','study59','flow510','two5101','social591','social_prediction','sources','tiles','flows'):
             if key not in payload:continue
             try:encode(payload[key])
             except (ValueError,TypeError,OverflowError):
@@ -500,6 +509,11 @@ class ForwardJournal(Journal):
                         sources[asset]+=(f" · X {soc['net_pp']:+d} pp · {soc['authors']} authors · {iso(soc['published'])[11:16]} UTC" if soc else ' · X unavailable')
         from audit5102 import spaced
         report['audit']=audit.lines()+spaced(stable)
+        try:
+            from validation526 import report as validation
+            report['audit'].extend(validation(stable))
+        except Exception as exc:
+            report['audit'].append('5.26 unavailable · '+type(exc).__name__)
         try:
             from behavior525 import audit as counter525
             report['audit'].extend(counter525(stable))

@@ -3,8 +3,8 @@ from decimal import Decimal,InvalidOperation
 import json,re
 from market_context import targets
 
-HELP="""/plan BTC long 48175 48806.32 reclaim owner:72
-Last field optional (owner:ID or guest:ID). Tags: reclaim, retest, breakout, wick, impulse, other.
+HELP="""/plan BTC long 48175 48806.32 reclaim owner:72 2h
+Optional run (owner:ID or guest:ID) then forecast horizon (15m/1h/2h/4h/6h). Tags: reclaim, retest, breakout, wick, impulse, other.
 /fill ID demo|live PRICE
 /miss ID
 /exit ID PRICE
@@ -24,7 +24,7 @@ def command(c,cmd,args,now,msg):
         if cmd=='/plan':
             asset,side,entry,edge,tag,*link=args.split()
             asset=asset.upper();side=side.lower()
-            if asset not in ('BTC','ETH') or side not in ('long','short') or tag not in ('reclaim','retest','breakout','wick','impulse','other') or len(link)>1:return HELP
+            if asset not in ('BTC','ETH') or side not in ('long','short') or tag not in ('reclaim','retest','breakout','wick','impulse','other') or len(link)>2:return HELP
             x,y=price(entry),price(edge)
             sign=1 if side=='long' else -1
             if (y-x)*sign<=0:return HELP
@@ -37,15 +37,23 @@ def command(c,cmd,args,now,msg):
                 table='fg56_runs' if scope=='owner' else 'fg5102_test_runs'
                 row=c.execute(f"SELECT start,payload FROM {table} WHERE id=%s AND asset=%s",(int(key),asset)).fetchone()
                 if not row or not 0<=now-int(row[0])<=21600000:return 'No matching run in the past six hours.'
-                from audit5102 import leader
                 p=json.loads(row[1]) if isinstance(row[1],str) else row[1]
-                plan.update(run=link[0],lead=leader(p),lag_ms=now-int(row[0]))
+                start=int(row[0])
+                plan.update(run=link[0],run_ms=start,lag_ms=now-start,ref=(p.get('stats') or {}).get('price'))
+                if len(link)==2:
+                    from validation526 import TIMES,build
+                    h=link[1].lower()
+                    if h not in TIMES:return HELP
+                    if now-start>=TIMES[h]*60000:return 'Forecast horizon expired.'
+                    windows=(p.get('validation526') or {}).get('windows') or build(p)
+                    if h not in windows:return 'No valid forecast for this horizon.'
+                    plan.update(horizon=h,card=windows[h],regime=(p.get('adaptive516') or {}).get('regime'))
             row=c.execute("INSERT INTO fg525_plans(message,created,plan) VALUES(%s,%s,%s::jsonb) ON CONFLICT(message) DO NOTHING RETURNING id",(msg,now,json.dumps(plan))).fetchone()
             if not row:return 'Already recorded.'
             return f"#{row[0]} · {side} · target {target} · entry boundary {bound:.4f} · "+('fits' if plan['fits'] else 'blocked')
         if cmd=='/mystats':
             rows=c.execute("""SELECT plan->>'asset',plan->>'tag',coalesce(account,'-'),state,
-                CASE WHEN plan->>'lead' IS NULL THEN 'no lead' WHEN plan->>'lead'=plan->>'side' THEN 'aligned' ELSE 'counter' END,
+                coalesce(plan->>'horizon','unspecified'),
                 count(*),avg(CASE WHEN state='closed' THEN (exit_price/fill-1)*CASE WHEN plan->>'side'='long' THEN 100 ELSE -100 END END)
                 FROM fg525_plans GROUP BY 1,2,3,4,5 ORDER BY 1,2,3,4,5""").fetchall()
             lines=['Own plans · mean gross price move on closed trades only']
@@ -54,12 +62,24 @@ def command(c,cmd,args,now,msg):
             return '\n'.join(lines)
         if cmd=='/plans':
             lines=[]
-            for i,p,state,account,fill,exit_price in c.execute('SELECT id,plan,state,account,fill,exit_price FROM fg525_plans ORDER BY id DESC LIMIT 12').fetchall():
-                lead=p.get('lead')
-                link=p.get('run','unlinked')+(' aligned' if lead==p['side'] else ' counter' if lead else '')
+            for i,p,state,account,fill,exit_price,filled_at in c.execute('SELECT id,plan,state,account,fill,exit_price,filled_at FROM fg525_plans ORDER BY id DESC LIMIT 12').fetchall():
+                link=p.get('run','unlinked')
+                if p.get('card'):
+                    e=p['card']['events']
+                    link+=f" {p['horizon']} L {e['long']:.2%} S {e['short']:.2%}"
+                    if p['card']['overlap']:link+=' · bands overlap'
+                elif p.get('run'):link+=' · horizon unspecified'
                 summary=f"#{i} {p['asset']} {p['side']} {p['tag']} @{p['entry']} · {link} · {state}"
                 if fill:
                     summary+=f' {account} @{fill} → {targets(fill,10.9,10)[p["side"]]}'
+                    if p.get('run_ms') and filled_at:
+                        from validation526 import TIMES
+                        lag=filled_at-p['run_ms']
+                        summary+=f' · reported +{lag//60000}m'
+                        if p.get('ref'):
+                            summary+=f" · vs ref {100*(float(fill)/float(p['ref'])-1):+.3f}%"
+                        if p.get('horizon') and lag>=TIMES[p['horizon']]*60000:
+                            summary+=' · reported after horizon'
                     if exit_price:
                         change=(Decimal(str(exit_price))/Decimal(str(fill))-1)*(100 if p['side']=='long' else -100)
                         summary+=f' · exit {exit_price} · gross move {change:+.3f}%'

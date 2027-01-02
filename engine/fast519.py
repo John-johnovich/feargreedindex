@@ -69,7 +69,7 @@ def fit(history,q,indices=None):
         info['studies'][label]=dict(value=q[j],n=len(sub),estimate=rates(sub) if len(sub)>=30 else None)
     return info
 
-def predict(rows,f,windows,outlook=None):
+def predict(rows,f,windows,outlook=None,*,selected=None):
     if not windows or not windows.get('15m') or not f or f.get('delayed') or f.get('minute_proxy'):return
     if not rows or rows[-1][0]+M!=f['cut']//M*M or not 0<=f['cut']-f['stamp']<=15000:return
     points=snapshots(rows)
@@ -77,6 +77,9 @@ def predict(rows,f,windows,outlook=None):
     q=points.pop(len(rows))
     indices=[]
     result=fit([(x,outcome(rows,i)) for i,x in points.items()],q,indices)
+    if result and selected is not None:
+        origins=list(points)
+        selected.extend(origins[j] for j in indices)
     if result and outlook:
         from outlook518 import distribution
         origins=list(points)
